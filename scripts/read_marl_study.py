@@ -84,5 +84,65 @@ def main() -> None:
     print(" ", endings)
 
 
+def verdict() -> None:
+    """The preregistered tests, on 21x15 default rules at 5 and 8 robots."""
+    first, both = load(["first"]), load(["first", "second"])
+
+    def group(runs: list[dict], driver: str, n: int) -> list[dict]:
+        return [
+            r for r in runs
+            if r["driver"] == driver and r["floor"] == "small"
+            and r["rules"] == "default" and r["robots"] == n
+        ]
+
+    def censored(runs: list[dict]) -> float:
+        return statistics.median(r["censored_ticks"] for r in runs)
+
+    hybrid_median = {n: censored(group(first, "hybrid", n)) for n in (5, 8)}
+    print("\npreregistered tests, 21x15 default rules")
+    for n in (5, 8):
+        print(f"  {n} robots, runs finished of 40: A* {finished(group(both, 'astar', n))}, "
+              f"follower {finished(group(both, 'follower', n))}, "
+              f"rule {finished(group(both, 'local_rule', n))}, "
+              f"hybrid {finished(group(both, 'hybrid', n))}")
+    for arm in ARMS:
+        drivers = [f"{arm}_s{seed}" for seed in SEEDS]
+        print(f"  {arm}")
+        p1 = True
+        for n, need in ((5, 9), (8, 8)):
+            score = statistics.median(finished(group(first, d, n)) for d in drivers)
+            steps = statistics.median(censored(group(first, d, n)) for d in drivers)
+            good = score >= need and steps < hybrid_median[n]
+            p1 = p1 and good
+            print(f"    P1 {n} robots: median seed {score:.0f}/10 (need {need}), "
+                  f"{steps:.0f} steps (hybrid {hybrid_median[n]:.0f}): {'pass' if good else 'FAIL'}")
+        verdicts = {"P1": p1}
+        for label, rival in (("P2 beat the hybrid", "hybrid"), ("P3 beat the rule", "local_rule")):
+            passed = True
+            for n in (5, 8):
+                theirs = finished(group(both, rival, n))
+                mine = [finished(group(both, d, n)) for d in drivers]
+                wins = sum(m > theirs for m in mine)
+                passed = passed and wins >= 4
+                print(f"    {label}, {n} robots: {mine} against {theirs}: {wins} of 5 seeds more")
+            print(f"    {label}: {'pass' if passed else 'FAIL'}")
+            verdicts[label[:2]] = passed
+        mine = sum(r["robots_flat"] for d in drivers for n in (5, 8) for r in group(both, d, n)) / len(drivers)
+        theirs = sum(r["robots_flat"] for n in (5, 8) for r in group(both, "hybrid", n))
+        verdicts["P4"] = mine <= theirs
+        print(f"    P4 flat robots per training seed {mine:.1f}, hybrid {theirs}: "
+              f"{'pass' if verdicts['P4'] else 'FAIL'} (a wrong-way move cannot execute)")
+        print(f"    outcome: {verdicts}")
+    print("  MAPPO against IPPO, median seed, runs finished of 40:")
+    for n in (5, 8):
+        scores = {
+            arm: statistics.median(finished(group(both, f"{arm}_s{seed}", n)) for seed in SEEDS)
+            for arm in ARMS
+        }
+        print(f"    {n} robots: {scores}")
+
+
 if __name__ == "__main__":
     main()
+    if len(sys.argv) > 2:
+        verdict()
