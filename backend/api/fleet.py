@@ -50,7 +50,7 @@ class StartRequest(BaseModel):
             "the simulation, which reports how many the floor can hold"
         ),
     )
-    controller: str = Field(default="astar", description="astar | bfs | ppo")
+    controller: str = Field(default="astar", description="astar | bfs | ppo | marl")
     floor: str = Field(
         default="default",
         description=(

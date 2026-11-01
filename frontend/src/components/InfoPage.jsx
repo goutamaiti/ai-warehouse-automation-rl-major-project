@@ -241,6 +241,7 @@ export default function InfoPage() {
           </thead>
           <tbody>
             <tr><td>Trained AI</td><td>PPO, a reinforcement learning policy</td></tr>
+            <tr><td>Team-trained AI</td><td>Multi-agent RL: IPPO and MAPPO, one policy shared by every robot</td></tr>
             <tr><td>Route planner</td><td>A* search</td></tr>
             <tr><td>Basic search</td><td>Breadth-first search (BFS)</td></tr>
             <tr><td>Driving method</td><td>Controller</td></tr>
@@ -534,12 +535,12 @@ export default function InfoPage() {
 
       <Section title="What does not work yet">
         <p>
-          The robots do not learn to work together yet. Watch it run can use a trained policy on the
-          21×15 floor, but that policy was trained alone: it sees other robots only as moving
-          obstacles, and classical rules still assign orders and drive charging trips. It is a
-          hybrid, not multi-agent RL, which is not implemented. The fleet has been tested with up to
-          20 robots on the 46×30 floor and up to 8 on the 21×15 floor. Nothing here has been compared
-          with a real warehouse. See the repository README for the roadmap.
+          Robots learn how to move, not what to do: classical rules still assign orders and choose
+          each robot's goal, and the route arrows come from the map. The trained team was tested with
+          up to 20 robots on the 46×30 floor and 8 on the 21×15 floor, and is refused beyond that. In
+          heavy moving traffic it finishes fewer runs than A*. It drives in tight convoys, which only
+          works because every simulated robot moves at exactly the same moment. Nothing here has been
+          compared with a real warehouse. See the repository README for the roadmap.
         </p>
       </Section>
 

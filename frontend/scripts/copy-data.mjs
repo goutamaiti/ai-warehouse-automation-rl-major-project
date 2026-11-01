@@ -65,6 +65,12 @@ async function main() {
     }
   }
 
+  const team = await readJsonFiles(join(sourceDir, 'marl'));
+  const teamSummary = team.find((file) => file.id === 'summary');
+  if (teamSummary) {
+    await writeFile(join(targetDir, 'fleet', 'marl_summary.json'), teamSummary.text);
+  }
+
   const index = {
     generatedAt: new Date().toISOString(),
     episodes: episodes.map(({ id, data }) => ({

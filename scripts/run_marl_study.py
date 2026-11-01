@@ -321,9 +321,10 @@ def head_on_case(job: tuple) -> dict:
     far = {0: (row2 + 3 * (row2 - row), col2 + 3 * (col2 - col)),
            1: (row + 3 * (row - row2), col + 3 * (col - col2))}
     controller = make_controller(driver, repeat, None)
+    if driver == "hybrid":
+        controller.planner_off_task = False  # this trip is a task leg, so PPO drives it
     controller.reset(sim)
-    goal_for = controller.goals._goal_for
-    controller.goals._goal_for = lambda s, rid: far[rid]
+    (getattr(controller, "goals", controller))._goal_for = lambda s, rid: far[rid]
     start = {0: sim.members[0].position, 1: sim.members[1].position}
     for tick in range(40):
         if sim.done:
@@ -335,7 +336,6 @@ def head_on_case(job: tuple) -> dict:
             for rid in (0, 1)
         ):
             return {"driver": driver, "resolved": True, "ticks": tick + 1}
-    controller.goals._goal_for = goal_for
     return {"driver": driver, "resolved": False, "ticks": 40}
 
 

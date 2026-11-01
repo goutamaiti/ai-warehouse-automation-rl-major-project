@@ -45,11 +45,15 @@ const supports = (floorId, scenarioId) => !(UNSUPPORTED[floorId] ?? []).includes
 
 const DRIVERS = [
   { id: 'astar', label: 'Route planner (A*)' },
-  { id: 'ppo', label: 'Trained AI (PPO), small floor only' },
+  { id: 'marl', label: 'Team-trained AI (multi-agent RL)' },
+  { id: 'ppo', label: 'AI trained alone (PPO), small floor only' },
 ];
 
 /** The trained policy has only ever seen the 21×15 floor. */
 const supportsDriver = (floorId, driverId) => driverId !== 'ppo' || floorId === 'default';
+
+/** The most robots the team-trained AI was tested with on each floor. */
+const TEAM_LIMIT = { default: 8, rmfs: 20 };
 
 /** Rules PPO can work under. On the tight battery most robots run flat. */
 const POLICY_RULES = ['default', 'dynamic_obstacles'];
@@ -421,7 +425,14 @@ export default function FleetPage() {
         <p className="floor-note">
           PPO drives the deliveries. It was trained alone, so it sees other robots only as moving
           obstacles and two robots can jam head-on. The route planner still drives charging trips,
-          and classic rules assign the orders, so this is not yet multi-agent RL.
+          and classic rules assign the orders. This is not multi-agent RL.
+        </p>
+      ) : null}
+      {driver === 'marl' ? (
+        <p className="floor-note">
+          Every robot shares one policy that learned to give way by training together. Each robot
+          decides from route arrows and the cells around it, up to {TEAM_LIMIT[floor]} robots on
+          this floor. Classic rules still assign orders and choose where each robot goes.
         </p>
       ) : null}
 

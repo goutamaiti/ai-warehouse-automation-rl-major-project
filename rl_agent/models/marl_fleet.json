@@ -1,0 +1,9 @@
+{
+  "run": "mappo_s100",
+  "checkpoint": "rl_agent/models/marl_runs/mappo_s100/checkpoints/step_7999488_steps.zip",
+  "sha256": "69abddecfe9fd37906b802f1be641745b6475e21e353f7160b159cd9714bc58f",
+  "chosen_on": "tuning seeds 1000-1009 and the head-on test, never a test seed",
+  "tuning_runs_finished": "50 of 50",
+  "head_on_resolved": "60 of 60",
+  "results": "data/marl/test_first.json, data/marl/test_second.json"
+}

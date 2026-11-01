@@ -1,0 +1,669 @@
+{
+  "seeds": "2000-2009 and 3000-3029",
+  "orders": 40,
+  "note": "Medians count unfinished runs at 6,000 steps. Simulation only.",
+  "verdict": {
+    "P1": true,
+    "P2": true,
+    "P3": false,
+    "P4": true,
+    "claim": "PPO learned what a short rule already does, and the rule is simpler",
+    "mappo_better_than_ippo": false
+  },
+  "conditions": [
+    {
+      "floor": "large",
+      "rules": "battery_large_floor",
+      "robots": 10,
+      "seeds": 40,
+      "astar": {
+        "finished": 40,
+        "steps": 413.0
+      },
+      "follower": {
+        "finished": 40,
+        "steps": 488.5
+      },
+      "local_rule": {
+        "finished": 40,
+        "steps": 412.0
+      },
+      "hybrid": null,
+      "ippo": {
+        "finished_median_seed": 40,
+        "finished_range": [
+          40,
+          40
+        ],
+        "steps_median_seed": 403.5
+      },
+      "mappo": {
+        "finished_median_seed": 40,
+        "finished_range": [
+          40,
+          40
+        ],
+        "steps_median_seed": 400.5
+      },
+      "live_floor_model": {
+        "finished": 40,
+        "steps": 400.5
+      }
+    },
+    {
+      "floor": "large",
+      "rules": "battery_large_floor",
+      "robots": 20,
+      "seeds": 40,
+      "astar": {
+        "finished": 40,
+        "steps": 240.0
+      },
+      "follower": {
+        "finished": 40,
+        "steps": 302.0
+      },
+      "local_rule": {
+        "finished": 40,
+        "steps": 237.0
+      },
+      "hybrid": null,
+      "ippo": {
+        "finished_median_seed": 39,
+        "finished_range": [
+          37,
+          40
+        ],
+        "steps_median_seed": 237.5
+      },
+      "mappo": {
+        "finished_median_seed": 39,
+        "finished_range": [
+          38,
+          40
+        ],
+        "steps_median_seed": 232.0
+      },
+      "live_floor_model": {
+        "finished": 39,
+        "steps": 232.0
+      }
+    },
+    {
+      "floor": "large",
+      "rules": "battery_large_floor",
+      "robots": 5,
+      "seeds": 40,
+      "astar": {
+        "finished": 40,
+        "steps": 747.0
+      },
+      "follower": {
+        "finished": 40,
+        "steps": 864.5
+      },
+      "local_rule": {
+        "finished": 40,
+        "steps": 738.0
+      },
+      "hybrid": null,
+      "ippo": {
+        "finished_median_seed": 40,
+        "finished_range": [
+          40,
+          40
+        ],
+        "steps_median_seed": 726.0
+      },
+      "mappo": {
+        "finished_median_seed": 40,
+        "finished_range": [
+          40,
+          40
+        ],
+        "steps_median_seed": 730.5
+      },
+      "live_floor_model": {
+        "finished": 40,
+        "steps": 730.5
+      }
+    },
+    {
+      "floor": "large",
+      "rules": "default",
+      "robots": 5,
+      "seeds": 40,
+      "astar": {
+        "finished": 39,
+        "steps": 719.5
+      },
+      "follower": {
+        "finished": 40,
+        "steps": 827.5
+      },
+      "local_rule": {
+        "finished": 40,
+        "steps": 716.0
+      },
+      "hybrid": null,
+      "ippo": {
+        "finished_median_seed": 40,
+        "finished_range": [
+          39,
+          40
+        ],
+        "steps_median_seed": 707.0
+      },
+      "mappo": {
+        "finished_median_seed": 40,
+        "finished_range": [
+          40,
+          40
+        ],
+        "steps_median_seed": 696.5
+      },
+      "live_floor_model": {
+        "finished": 40,
+        "steps": 700.0
+      }
+    },
+    {
+      "floor": "small",
+      "rules": "battery_tuned",
+      "robots": 3,
+      "seeds": 40,
+      "astar": {
+        "finished": 40,
+        "steps": 526.0
+      },
+      "follower": {
+        "finished": 18,
+        "steps": 6000.0
+      },
+      "local_rule": {
+        "finished": 39,
+        "steps": 533.0
+      },
+      "hybrid": {
+        "finished": 28,
+        "steps": 1064.5
+      },
+      "ippo": {
+        "finished_median_seed": 40,
+        "finished_range": [
+          39,
+          40
+        ],
+        "steps_median_seed": 519.0
+      },
+      "mappo": {
+        "finished_median_seed": 40,
+        "finished_range": [
+          40,
+          40
+        ],
+        "steps_median_seed": 521.5
+      },
+      "live_floor_model": {
+        "finished": 40,
+        "steps": 512.5
+      }
+    },
+    {
+      "floor": "small",
+      "rules": "battery_tuned",
+      "robots": 5,
+      "seeds": 40,
+      "astar": {
+        "finished": 40,
+        "steps": 345.0
+      },
+      "follower": {
+        "finished": 16,
+        "steps": 6000.0
+      },
+      "local_rule": {
+        "finished": 35,
+        "steps": 384.0
+      },
+      "hybrid": {
+        "finished": 2,
+        "steps": 6000.0
+      },
+      "ippo": {
+        "finished_median_seed": 40,
+        "finished_range": [
+          38,
+          40
+        ],
+        "steps_median_seed": 337.0
+      },
+      "mappo": {
+        "finished_median_seed": 40,
+        "finished_range": [
+          40,
+          40
+        ],
+        "steps_median_seed": 334.0
+      },
+      "live_floor_model": {
+        "finished": 40,
+        "steps": 336.5
+      }
+    },
+    {
+      "floor": "small",
+      "rules": "battery_tuned",
+      "robots": 8,
+      "seeds": 40,
+      "astar": {
+        "finished": 40,
+        "steps": 242.0
+      },
+      "follower": {
+        "finished": 4,
+        "steps": 6000.0
+      },
+      "local_rule": {
+        "finished": 24,
+        "steps": 320.5
+      },
+      "hybrid": {
+        "finished": 0,
+        "steps": 6000.0
+      },
+      "ippo": {
+        "finished_median_seed": 36,
+        "finished_range": [
+          36,
+          40
+        ],
+        "steps_median_seed": 243.5
+      },
+      "mappo": {
+        "finished_median_seed": 39,
+        "finished_range": [
+          13,
+          40
+        ],
+        "steps_median_seed": 239.5
+      },
+      "live_floor_model": {
+        "finished": 30,
+        "steps": 246.0
+      }
+    },
+    {
+      "floor": "small",
+      "rules": "default",
+      "robots": 1,
+      "seeds": 40,
+      "astar": {
+        "finished": 40,
+        "steps": 1240.5
+      },
+      "follower": {
+        "finished": 40,
+        "steps": 1407.5
+      },
+      "local_rule": {
+        "finished": 40,
+        "steps": 1240.5
+      },
+      "hybrid": {
+        "finished": 39,
+        "steps": 1545.5
+      },
+      "ippo": {
+        "finished_median_seed": 40,
+        "finished_range": [
+          40,
+          40
+        ],
+        "steps_median_seed": 1242.5
+      },
+      "mappo": {
+        "finished_median_seed": 40,
+        "finished_range": [
+          40,
+          40
+        ],
+        "steps_median_seed": 1241.0
+      },
+      "live_floor_model": {
+        "finished": 40,
+        "steps": 1241.0
+      }
+    },
+    {
+      "floor": "small",
+      "rules": "default",
+      "robots": 3,
+      "seeds": 40,
+      "astar": {
+        "finished": 40,
+        "steps": 438.0
+      },
+      "follower": {
+        "finished": 14,
+        "steps": 6000.0
+      },
+      "local_rule": {
+        "finished": 40,
+        "steps": 446.5
+      },
+      "hybrid": {
+        "finished": 37,
+        "steps": 596.5
+      },
+      "ippo": {
+        "finished_median_seed": 40,
+        "finished_range": [
+          39,
+          40
+        ],
+        "steps_median_seed": 432.0
+      },
+      "mappo": {
+        "finished_median_seed": 40,
+        "finished_range": [
+          40,
+          40
+        ],
+        "steps_median_seed": 430.5
+      },
+      "live_floor_model": {
+        "finished": 40,
+        "steps": 434.5
+      }
+    },
+    {
+      "floor": "small",
+      "rules": "default",
+      "robots": 5,
+      "seeds": 40,
+      "astar": {
+        "finished": 40,
+        "steps": 275.0
+      },
+      "follower": {
+        "finished": 18,
+        "steps": 6000.0
+      },
+      "local_rule": {
+        "finished": 40,
+        "steps": 296.0
+      },
+      "hybrid": {
+        "finished": 31,
+        "steps": 504.5
+      },
+      "ippo": {
+        "finished_median_seed": 40,
+        "finished_range": [
+          40,
+          40
+        ],
+        "steps_median_seed": 268.5
+      },
+      "mappo": {
+        "finished_median_seed": 40,
+        "finished_range": [
+          40,
+          40
+        ],
+        "steps_median_seed": 268.5
+      },
+      "live_floor_model": {
+        "finished": 40,
+        "steps": 268.5
+      }
+    },
+    {
+      "floor": "small",
+      "rules": "default",
+      "robots": 8,
+      "seeds": 40,
+      "astar": {
+        "finished": 40,
+        "steps": 188.0
+      },
+      "follower": {
+        "finished": 14,
+        "steps": 6000.0
+      },
+      "local_rule": {
+        "finished": 34,
+        "steps": 340.5
+      },
+      "hybrid": {
+        "finished": 17,
+        "steps": 6000.0
+      },
+      "ippo": {
+        "finished_median_seed": 40,
+        "finished_range": [
+          39,
+          40
+        ],
+        "steps_median_seed": 174.0
+      },
+      "mappo": {
+        "finished_median_seed": 40,
+        "finished_range": [
+          38,
+          40
+        ],
+        "steps_median_seed": 171.5
+      },
+      "live_floor_model": {
+        "finished": 40,
+        "steps": 180.0
+      }
+    },
+    {
+      "floor": "small",
+      "rules": "dynamic_obstacles",
+      "robots": 3,
+      "seeds": 40,
+      "astar": {
+        "finished": 40,
+        "steps": 494.5
+      },
+      "follower": {
+        "finished": 20,
+        "steps": 3333.0
+      },
+      "local_rule": {
+        "finished": 25,
+        "steps": 512.5
+      },
+      "hybrid": {
+        "finished": 36,
+        "steps": 625.5
+      },
+      "ippo": {
+        "finished_median_seed": 33,
+        "finished_range": [
+          29,
+          35
+        ],
+        "steps_median_seed": 484.0
+      },
+      "mappo": {
+        "finished_median_seed": 35,
+        "finished_range": [
+          32,
+          37
+        ],
+        "steps_median_seed": 470.0
+      },
+      "live_floor_model": {
+        "finished": 37,
+        "steps": 470.0
+      }
+    },
+    {
+      "floor": "small",
+      "rules": "dynamic_obstacles",
+      "robots": 5,
+      "seeds": 40,
+      "astar": {
+        "finished": 40,
+        "steps": 316.0
+      },
+      "follower": {
+        "finished": 15,
+        "steps": 6000.0
+      },
+      "local_rule": {
+        "finished": 23,
+        "steps": 711.0
+      },
+      "hybrid": {
+        "finished": 30,
+        "steps": 452.0
+      },
+      "ippo": {
+        "finished_median_seed": 34,
+        "finished_range": [
+          32,
+          35
+        ],
+        "steps_median_seed": 297.5
+      },
+      "mappo": {
+        "finished_median_seed": 37,
+        "finished_range": [
+          32,
+          39
+        ],
+        "steps_median_seed": 294.5
+      },
+      "live_floor_model": {
+        "finished": 34,
+        "steps": 294.5
+      }
+    },
+    {
+      "floor": "small",
+      "rules": "dynamic_obstacles",
+      "robots": 8,
+      "seeds": 40,
+      "astar": {
+        "finished": 38,
+        "steps": 243.0
+      },
+      "follower": {
+        "finished": 15,
+        "steps": 6000.0
+      },
+      "local_rule": {
+        "finished": 15,
+        "steps": 6000.0
+      },
+      "hybrid": {
+        "finished": 16,
+        "steps": 6000.0
+      },
+      "ippo": {
+        "finished_median_seed": 32,
+        "finished_range": [
+          26,
+          39
+        ],
+        "steps_median_seed": 221.5
+      },
+      "mappo": {
+        "finished_median_seed": 33,
+        "finished_range": [
+          29,
+          38
+        ],
+        "steps_median_seed": 199.5
+      },
+      "live_floor_model": {
+        "finished": 31,
+        "steps": 199.5
+      }
+    },
+    {
+      "floor": "unseen_one_way",
+      "rules": "default",
+      "robots": 10,
+      "seeds": 40,
+      "astar": {
+        "finished": 40,
+        "steps": 269.5
+      },
+      "follower": {
+        "finished": 40,
+        "steps": 377.0
+      },
+      "local_rule": {
+        "finished": 40,
+        "steps": 272.5
+      },
+      "hybrid": null,
+      "ippo": {
+        "finished_median_seed": 40,
+        "finished_range": [
+          39,
+          40
+        ],
+        "steps_median_seed": 266.5
+      },
+      "mappo": {
+        "finished_median_seed": 39,
+        "finished_range": [
+          34,
+          40
+        ],
+        "steps_median_seed": 260.0
+      },
+      "live_floor_model": {
+        "finished": 39,
+        "steps": 259.5
+      }
+    },
+    {
+      "floor": "unseen_two_way",
+      "rules": "default",
+      "robots": 5,
+      "seeds": 40,
+      "astar": {
+        "finished": 40,
+        "steps": 419.0
+      },
+      "follower": {
+        "finished": 24,
+        "steps": 709.5
+      },
+      "local_rule": {
+        "finished": 38,
+        "steps": 444.5
+      },
+      "hybrid": null,
+      "ippo": {
+        "finished_median_seed": 39,
+        "finished_range": [
+          36,
+          40
+        ],
+        "steps_median_seed": 421.0
+      },
+      "mappo": {
+        "finished_median_seed": 40,
+        "finished_range": [
+          39,
+          40
+        ],
+        "steps_median_seed": 407.5
+      },
+      "live_floor_model": {
+        "finished": 39,
+        "steps": 411.0
+      }
+    }
+  ]
+}

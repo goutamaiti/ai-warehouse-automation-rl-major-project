@@ -109,3 +109,17 @@ limited to those that passed.
   so they stand. All five MAPPO runs restarted from zero with the same seeds, so that
   every run is one uninterrupted training. The partial runs are kept as
   `crashed_mappo_s*` and are not used for anything.
+- **2026-11-01.** The head-on test covers the 6 neighbouring corridor pairs on the 21x15
+  floor with three free cells beyond each end, 10 repeats each, not every corridor cell
+  as first written. It ran after both test sets. PPO drives the hybrid here because the
+  trip is a task leg.
+- **2026-11-01.** The Live floor model was chosen after the test sets had been run, using
+  only tuning scores and the head-on test. The first choice, the top tuning score, was
+  dropped when it resolved 15 of 60 head-on cases.
+
+## Result
+
+P1, P2 and P4 passed for both arms. P3 failed for both, because the written rule also
+finished 40 of 40 at 5 robots. So the permitted claim is the second row of the table
+above: PPO learned what a short rule already does, and the rule is simpler. MAPPO showed
+no measured benefit over IPPO. Full tables are in `docs/experiments.md`.

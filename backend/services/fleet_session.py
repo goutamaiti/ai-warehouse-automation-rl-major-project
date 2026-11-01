@@ -67,11 +67,20 @@ POLICY_FLOOR_SHAPE = (15, 21)
 #: of 50 robots ran flat (data/fleet/ppo_fleet.json).
 POLICY_RULES = frozenset({"default", "dynamic_obstacles"})
 
+#: The largest fleet the trained team was tested with on each floor, by shape. It
+#: is refused beyond these, because nothing has been measured there.
+TEAM_MAX_ROBOTS = {(15, 21): 8, (30, 46): 20}
+
 #: What each driving method is, in the frame itself.
 DRIVERS = {
     "ppo": (
         "trained policy on task legs, trained alone and seeing other robots as "
         "moving obstacles; classical rules assign orders and drive charging trips"
+    ),
+    "marl": (
+        "one policy shared by every robot, trained together, deciding each move from "
+        "route arrows and the cells around it; classical rules assign orders and "
+        "choose each robot's goal"
     ),
 }
 
@@ -139,6 +148,8 @@ class FleetSession:
         self.sim.reset(seed=self.seed)
         if controller == "ppo":
             self.controller = self._trained_controller()
+        elif controller == "marl":
+            self.controller = self._team_controller(layout)
         else:
             try:
                 self.controller = FleetPlannerController(
@@ -169,6 +180,27 @@ class FleetSession:
         if not path.exists():
             raise FleetSessionError(f"no trained policy at {path}")
         return FleetPPOController.load(path, seed=self.seed)
+
+    def _team_controller(self, layout: WarehouseLayout | None):
+        limit = TEAM_MAX_ROBOTS.get(self.sim.layout.shape)
+        if limit is None or (layout is not None and self.floor == "default"):
+            raise FleetSessionError(
+                "the trained team has only been tested on the 21x15 and 46x30 "
+                "floors, so use the route planner on this one"
+            )
+        if self.sim.n_robots > limit:
+            raise FleetSessionError(
+                f"the trained team was tested with up to {limit} robots on this "
+                "floor; use fewer, or the route planner"
+            )
+        # Imported here so the classical floor never pays for torch.
+        from backend.services.simulation_service import MODELS_DIR
+        from rl_agent.marl.controller import FleetMARLController
+
+        path = MODELS_DIR / "marl_fleet.zip"
+        if not path.exists():
+            raise FleetSessionError(f"no trained team at {path}")
+        return FleetMARLController.load(path, seed=self.seed, directions=self.directions)
 
     # ------------------------------------------------------------------
     # requests

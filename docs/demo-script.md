@@ -61,7 +61,7 @@ policy - it is listed as future scope, not hidden (`docs/rl-formulation.md`).
 
 **"Is the multi-robot floor reinforcement learning?"** No. It is classical
 battery-aware A* with a shared queue and nearest-robot dispatch. No learned
-policy has seen a second robot; multi-agent RL is future scope.
+policy in this run has seen a second robot; multi-agent RL came later (see `docs/experiments.md`).
 
 **"How do you know the Live floor works?"** `verify_live_floor.py`: 8 scenarios,
 112/112 products delivered, each by the nearest idle robot (checked against an

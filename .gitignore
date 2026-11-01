@@ -18,6 +18,7 @@ data/logs/
 # and `--skip-training` work without retraining first.
 !rl_agent/models/ppo_default.zip
 !rl_agent/models/ppo_dynamic.zip
+!rl_agent/models/marl_fleet.zip
 !rl_agent/models/ppo_battery.zip
 
 # Replays and result files ARE committed (they are real experiment output and

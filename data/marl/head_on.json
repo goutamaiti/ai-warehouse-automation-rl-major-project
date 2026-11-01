@@ -1,0 +1,76 @@
+{
+  "pairs": 6,
+  "repeats": 10,
+  "summary": {
+    "astar": {
+      "cases": 60,
+      "resolved": 0,
+      "median_ticks": null
+    },
+    "follower": {
+      "cases": 60,
+      "resolved": 30,
+      "median_ticks": 23.0
+    },
+    "local_rule": {
+      "cases": 60,
+      "resolved": 60,
+      "median_ticks": 9.0
+    },
+    "hybrid": {
+      "cases": 60,
+      "resolved": 9,
+      "median_ticks": 18
+    },
+    "rl_agent/models/marl_runs/ippo_s100/checkpoints/step_1999872_steps.zip": {
+      "cases": 60,
+      "resolved": 60,
+      "median_ticks": 9.5
+    },
+    "rl_agent/models/marl_runs/ippo_s101/checkpoints/step_999936_steps.zip": {
+      "cases": 60,
+      "resolved": 60,
+      "median_ticks": 12.5
+    },
+    "rl_agent/models/marl_runs/ippo_s102/checkpoints/step_7999488_steps.zip": {
+      "cases": 60,
+      "resolved": 48,
+      "median_ticks": 22.0
+    },
+    "rl_agent/models/marl_runs/ippo_s103/checkpoints/step_6999552_steps.zip": {
+      "cases": 60,
+      "resolved": 57,
+      "median_ticks": 9
+    },
+    "rl_agent/models/marl_runs/ippo_s104/checkpoints/step_4999680_steps.zip": {
+      "cases": 60,
+      "resolved": 21,
+      "median_ticks": 31
+    },
+    "rl_agent/models/marl_runs/mappo_s100/checkpoints/step_7999488_steps.zip": {
+      "cases": 60,
+      "resolved": 60,
+      "median_ticks": 7.0
+    },
+    "rl_agent/models/marl_runs/mappo_s101/checkpoints/step_6999552_steps.zip": {
+      "cases": 60,
+      "resolved": 18,
+      "median_ticks": 33.5
+    },
+    "rl_agent/models/marl_runs/mappo_s102/checkpoints/step_1999872_steps.zip": {
+      "cases": 60,
+      "resolved": 48,
+      "median_ticks": 11.5
+    },
+    "rl_agent/models/marl_runs/mappo_s103/final.zip": {
+      "cases": 60,
+      "resolved": 60,
+      "median_ticks": 11.0
+    },
+    "rl_agent/models/marl_runs/mappo_s104/checkpoints/step_9999360_steps.zip": {
+      "cases": 60,
+      "resolved": 15,
+      "median_ticks": 31
+    }
+  }
+}

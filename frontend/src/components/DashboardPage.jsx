@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import Findings from './Findings';
+import TeamFindings from './TeamFindings';
 import MetricsPanel from './MetricsPanel';
 import PlaybackControls from './PlaybackControls';
 import ResultsTable from './ResultsTable';
@@ -143,6 +144,8 @@ export default function DashboardPage({ health }) {
       {error && <p className="error">{error}</p>}
 
       <Findings results={results} />
+
+      <TeamFindings />
 
       <h2 className="section-title">Watch each driving method on the same run</h2>
 

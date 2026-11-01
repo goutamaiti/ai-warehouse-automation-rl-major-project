@@ -28,11 +28,11 @@ in Python plus a React dashboard.
 | FastAPI backend | Implemented, tested, accepts a user-drawn custom layout |
 | React website, FloorCheck (Home / Test a plan / Watch it run / The research) | Implemented, replays real recordings, live per-step reward breakdown |
 | Trained PPO on the Live floor, 21x15 floor | Implemented as a hybrid: single-robot policy on task legs, classical dispatch and charging trips. Not multi-agent RL. Finished 6-9 of 10 runs against A*'s 10 of 10 |
-| Multi-agent RL (MAPPO etc.) | **Not implemented** - future scope |
+| Multi-agent RL (IPPO, MAPPO) on the Live floor | **Implemented and measured** - one policy shared by every robot, learned movement with classical goals and map arrows. 40 of 40 runs at 5 and 8 robots (median seed) on unseen seeds. A short written rule matched it at 5 robots, so the claim is limited; see [docs/experiments.md](docs/experiments.md) |
 | Multiple training seeds | **Run** - every PPO policy trained with 3 seeds; see [Across training seeds](#across-training-seeds) |
 | Reward-weight ablation study | **Run** - 5 terms x 3 seeds; progress shaping and the collision penalty matter, energy/step/waiting showed no measurable effect; see [Reward-weight ablation](#reward-weight-ablation) |
 
-Tests: `311 passed`, including a 50-test frozen-contract tripwire that pins the
+Tests: `349 passed`, including a 50-test frozen-contract tripwire that pins the
 exact single-robot behaviour every result was measured with. Two one-command
 checks prove the demo end to end (`scripts/verify_live_floor.py`,
 `scripts/verify_single_robot.py`; see [Testing](#testing)). Every number in this
@@ -223,7 +223,7 @@ backend/        FastAPI service (scenarios, replays, live runs)
 frontend/       React + Vite dashboard (deployed to Vercel)
 configs/        scenario YAML files - one file fully defines an experiment
 data/           real experiment output: replays, results, training logs
-tests/          311 tests: simulator, env, planners, fleet, analytics, API, frozen contract
+tests/          349 tests: simulator, env, planners, fleet, analytics, API, frozen contract
 docs/           architecture, RL formulation, experiments, deployment
 scripts/        run_experiments.py (reproduce results), verify_*.py (pre-demo proof)
 ```
@@ -370,14 +370,16 @@ Known limitations, stated rather than hidden:
   for the undiscounted objective. Fixing it means retraining every policy; see
   [docs/rl-formulation.md](docs/rl-formulation.md).
 * **PPO on the battery task is learnable, not better** than the planner.
-* **The fleet is classical.** No learned policy has ever seen a second robot.
+* **Learned robots choose moves, not goals.** Classical rules assign orders and
+  goals, and routes come from the map. A short written rule matched the trained
+  team at 5 robots, and it loses to A* in heavy moving traffic.
 
 Next, in order:
 
 1. Close the remaining battery gap (82 of 90 with the best checkpoint): longer
    runs and more seeds. A lower learning rate was tried and made it worse.
 2. Obstacle-density sweep: at what traffic level does replanning A* degrade?
-3. Multi-agent RL (MAPPO) on the fleet.
+3. Learned order assignment and charging for the fleet, which still use classical rules.
 
 Explicitly out of scope: physical robots, ROS/ROS2, 3D simulation, computer
 vision. Those are future scope, not part of this project.

@@ -7,11 +7,18 @@ policy breaking a one-way lane that A* obeys, or a reward a robot can farm.
 
 from __future__ import annotations
 
+import hashlib
+import json
+from pathlib import Path
+
 import numpy as np
 import pytest
 import torch
+from fastapi.testclient import TestClient
 from stable_baselines3 import PPO
 
+from backend.main import app
+from backend.services import fleet_session as service
 from backend.services.simulation_service import load_scenario_config
 from baselines.fleet_controller import astar_directed
 from baselines.signpost_rules import SignpostController
@@ -508,3 +515,49 @@ def test_the_no_learning_fleets_read_the_same_view_and_repeat(rule):
 
     assert trail(1) == trail(1)
     assert trail(1) != trail(2)
+
+
+# ---------------------------------------------------------------------------- live floor
+
+
+@pytest.fixture
+def client():
+    service.stop()
+    yield TestClient(app)
+    service.stop()
+
+
+def start_team(client, **fields):
+    body = {"scenario": "default", "n_robots": 3, "controller": "marl", **fields}
+    return client.post("/api/fleet/start", json=body)
+
+
+def test_the_trained_team_runs_on_the_live_floor_and_says_what_it_is(client):
+    response = start_team(client)
+    assert response.status_code == 200, response.text
+    state = response.json()["state"]
+    assert state["controller"] == "marl"
+    assert "trained together" in state["driver"]
+    assert "classical rules assign orders" in state["driver"]
+    frame = client.post("/api/fleet/advance", json={"ticks": 5}).json()
+    assert frame["ticks"] == 5
+
+
+def test_the_trained_team_also_runs_on_the_large_floor(client):
+    response = start_team(client, floor="rmfs", scenario="battery_large_floor", n_robots=20)
+    assert response.status_code == 200, response.text
+
+
+@pytest.mark.parametrize(
+    "fields,limit", [({"n_robots": 9}, 8), ({"floor": "rmfs", "n_robots": 21}, 20)]
+)
+def test_the_trained_team_is_refused_past_what_was_tested(client, fields, limit):
+    response = start_team(client, **fields)
+    assert response.status_code == 400
+    assert f"up to {limit} robots" in response.json()["detail"]
+
+
+def test_the_deployed_model_is_the_one_that_was_chosen():
+    root = Path(__file__).resolve().parents[1] / "rl_agent" / "models"
+    record = json.loads((root / "marl_fleet.json").read_text(encoding="utf-8"))
+    assert hashlib.sha256((root / "marl_fleet.zip").read_bytes()).hexdigest() == record["sha256"]

@@ -65,7 +65,7 @@ and verified; `[ ]` means not done, with the reason. Numbers come from
 
 ## Week 9 - Integration and testing
 - [x] FastAPI backend (16 endpoints), hostile-input hardened (fuzzed: no 5xx, no traceback leaks, no path traversal)
-- [x] 311 automated tests, including a 50-test frozen-contract tripwire
+- [x] 349 automated tests, including a 50-test frozen-contract tripwire
 - [x] `run_test_cases.py` - 27 demo test cases (functional, input validation, error handling), expected vs actual, against the live API: 27/27 (`docs/test-cases.md`)
 - [x] `verify_live_floor.py` - 8 scenarios, 112/112 products, nearest robot, correct cells
 - [x] `verify_single_robot.py` - every scenario x controller, same PPO models as published, 540/540 episodes
@@ -88,7 +88,8 @@ and verified; `[ ]` means not done, with the reason. Numbers come from
 - [x] 46x30 traffic rules, stuck-robot warning and its own battery rules: 90/90 held-out runs delivered everything, 0 of 1,050 robots flat (`data/fleet/`)
 - [x] Deployed to Vercel from `main` (static; the Live floor needs the local backend)
 - [x] Single-robot PPO on the Live floor as a hybrid, 21x15 floor only, measured against A* (`data/fleet/ppo_fleet.json`)
-- [ ] Multi-agent RL (MAPPO) on the fleet - future scope
+- [x] Multi-agent RL: IPPO and MAPPO trained and tested on 40 unseen seeds, preregistered in `docs/marl-preregistration.md`, results in `data/marl/`
+- [ ] Learned order assignment and charging - future scope
 - [x] Battery policy reliability: best-checkpoint selection 72/90 -> 82/90 (30 / 27 / 25), camping gone; seed 0 matches A* (`data/stability/`)
 - [ ] Battery policy at 90/90 - lower learning rate tried and rejected (36/90); longer runs / more seeds are future scope
 

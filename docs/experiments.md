@@ -284,9 +284,10 @@ episodes. Source: `data/stability/summary.md`
 
 ## Multi-robot Live floor (demonstration, not a measured result)
 
-The Live floor runs several robots on a shared task queue with the classical
-battery-aware controller. No learned policy drives it, and its numbers depend
-on how long a page is left running, so it is not part of the comparison above.
+The Live floor runs several robots on a shared task queue. By default the classical
+battery-aware controller drives it, and two learned options are measured below. Its
+live numbers depend on how long a page is left running, so they are not part of the
+comparison above.
 Its correctness is checked instead: `python scripts/verify_live_floor.py`
 drives the fleet API exactly as the browser does across 8 scenarios (21x15
 floor with idle gaps and bursts, the 46x30 robotic-fulfilment floor on four
@@ -393,6 +394,81 @@ test. Eight chargers were enough, so the floor itself did not change. The 1,050
 is simulated robots across simulated runs: none of this has been compared with a
 real warehouse.
 
+### Multi-agent RL on the Live floor
+
+Robots trained together learned to share the floor. The claims, seeds and comparisons
+were committed before training (`docs/marl-preregistration.md`), and the result is
+limited to what that table allows: **PPO learned what a short rule already does, and
+the rule is simpler.**
+
+One policy is shared by every robot, each robot being one slot of a Stable-Baselines3
+vectorised environment (`rl_agent/marl/`). IPPO and MAPPO are the same network, and
+only MAPPO's critic sees a summary of the floor during training. Robots learn movement
+only: route arrows come from the static map, and classical rules assign orders and
+choose each robot's goal. Five training seeds per arm, 10M robot-steps each, about 37
+minutes per run. A checkpoint was chosen for each seed on tuning seeds, and the choices
+were committed before any test seed was opened.
+
+Test seeds 2000-2009 and 3000-3029, 40 orders. Each cell is runs finished of 40, with
+median steps in brackets, counting an unfinished run as 6,000 steps
+(`data/marl/summary.json`, `python scripts/read_marl_study.py first second`). A*
+reproduced the earlier committed figures exactly, and all drivers got identical orders.
+
+| Floor | Robots | A* | Written rule | Hybrid | Follower | IPPO, median seed | MAPPO, median seed |
+|---|---|---|---|---|---|---|---|
+| 21x15 | 3 | 40 (438) | 40 (446) | 37 (596) | 14 (6000) | 40 (432), range 39-40 | 40 (430), range 40-40 |
+| 21x15 | 5 | 40 (275) | 40 (296) | 31 (504) | 18 (6000) | 40 (268), range 40-40 | 40 (268), range 40-40 |
+| 21x15 | 8 | 40 (188) | 34 (340) | 17 (6000) | 14 (6000) | 40 (174), range 39-40 | 40 (172), range 38-40 |
+| 21x15, moving traffic | 5 | 40 (316) | 23 (711) | 30 (452) | 15 (6000) | 34 (298), range 32-35 | 37 (294), range 32-39 |
+| 21x15, moving traffic | 8 | 38 (243) | 15 (6000) | 16 (6000) | 15 (6000) | 32 (222), range 26-39 | 33 (200), range 29-38 |
+| 21x15, tight battery | 5 | 40 (345) | 35 (384) | 2 (6000) | 16 (6000) | 40 (337), range 38-40 | 40 (334), range 40-40 |
+| 21x15, tight battery | 8 | 40 (242) | 24 (320) | 0 (6000) | 4 (6000) | 36 (244), range 36-40 | 39 (240), range 13-40 |
+| 46x30, tight battery | 10 | 40 (413) | 40 (412) | n/a | 40 (488) | 40 (404), range 40-40 | 40 (400), range 40-40 |
+| 46x30, tight battery | 20 | 40 (240) | 40 (237) | n/a | 40 (302) | 39 (238), range 37-40 | 39 (232), range 38-40 |
+| Unseen 31x21 two-way | 5 | 40 (419) | 38 (444) | n/a | 24 (710) | 39 (421), range 36-40 | 40 (408), range 39-40 |
+| Unseen 34x22 one-way | 10 | 40 (270) | 40 (272) | n/a | 40 (377) | 40 (266), range 39-40 | 39 (260), range 34-40 |
+
+Against the preregistered tests, on the 21x15 floor at 5 and 8 robots:
+
+| Test | IPPO | MAPPO |
+|---|---|---|
+| P1: median seed finishes at least 9/10 and 8/10, below the hybrid's medians | Pass | Pass |
+| P2: at least 4 of 5 seeds finish more runs than the hybrid | Pass, 5 of 5 | Pass, 5 of 5 |
+| P3: at least 4 of 5 seeds finish more runs than the written rule | **Fail** | **Fail** |
+| P4: no wrong-way move, flat robots no worse than the hybrid | Pass | Pass |
+
+P3 failed at 5 robots, where the written rule also finished 40 of 40, so nothing could
+finish more. At 8 robots all ten trained models finished more runs than its 34 of 40.
+That is reported as seen but does not change the result. **MAPPO showed no measured
+benefit over IPPO:** both had a median seed of 40 of 40 at both sizes. Its critic
+predicted better, with a mean explained variance of 0.95 against 0.87.
+
+Other findings, none of which were among the preregistered tests:
+
+- **Steps beat A* at 8 robots**, 174 and 172 against 188. A rule audit
+  (`scripts/audit_marl_fleet.py`) checked every robot on every tick of the Live floor
+  model in 50 runs on seeds 2000-2009, with A* as a control, and found no breach. The
+  gain comes from convoys: at 8 robots that model entered a cell another robot was
+  leaving 115 times a run, against 12 for A*, whose planner treats any occupied cell as
+  blocked. That is legal here but relies on every robot moving at the same instant, so
+  it may not survive in real hardware.
+- **Moving traffic is its weakness.** A* finished 38-40 of 40, the trained team 32-37.
+- **Results depend on the seed.** The range column shows it: one MAPPO seed finished 13
+  of 40 on the tight battery at 8 robots. The median hides this, so all seeds are stored.
+- **The head-on test separates the models.** Two robots placed face to face in a
+  corridor, 60 cases: four trained models resolved all 60 and two resolved under 20, yet
+  all ten finished at least 38 of 40 at 8 robots. Fleet results alone do not prove a
+  model can give way. A* scored 0 here, which should not be read as failure, because the
+  test invents goals for robots holding no task and A* finishes every fleet run.
+- **It generalises.** The 31x21 and 34x22 floors were never trained on, and the median
+  seed finished 39-40 of 40 on them.
+
+The Live floor uses `rl_agent/models/marl_fleet.zip`, MAPPO seed 100 at 8M robot-steps.
+It was picked from tuning scores and the head-on test only, as the fastest model to
+score 50 of 50 and 60 of 60. On the test seeds: 21x15 at 3: 40/40, 21x15 at 5: 40/40, 21x15 at 8: 40/40, 21x15, moving traffic at 5: 34/40, 21x15, moving traffic at 8: 31/40, 21x15, tight battery at 5: 40/40, 21x15, tight battery at 8: 30/40, 46x30, tight battery at 10: 40/40, 46x30, tight battery at 20: 39/40. It is allowed only on the two
+floors above, up to 8 and 20 robots. All of this is simulation, with goals chosen by
+classical rules, and none of it has been compared with a real warehouse.
+
 ### A trained policy on the Live floor
 
 Single-robot PPO can drive task legs on the 21x15 floor without retraining
@@ -465,5 +541,5 @@ runs at 5 robots), which is why the held-out seeds are reported.
 5. **A* is given an advantage.** Full map, full obstacle visibility, replanning
    every single step. This is the strongest reasonable classical baseline, so
    the comparison is conservative with respect to the RL side.
-6. **The multi-robot floor is classical and unmeasured as a comparison.** It
-   says nothing about multi-agent RL.
+6. **Fleet results are measured separately.** See the multi-agent RL section
+   below, whose learned robots use route arrows from the map and classical goals.
