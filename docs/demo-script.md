@@ -107,5 +107,5 @@ buffer. Q-Learning/DQN validation was planned and skipped deliberately.
 **"How do priorities work?"** Two levels, normal and urgent. Every waiting
 urgent product is dispatched before any normal one; within a level, first come
 first served. A robot already carrying a package is never reassigned. Measured:
-5 late products took 58.3 ticks marked urgent against 187.1 marked normal, and
+5 late products took 57.7 ticks marked urgent against 194.0 marked normal, and
 the rest of the backlog waited about 29% longer to pay for it.

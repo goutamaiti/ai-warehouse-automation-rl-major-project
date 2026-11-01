@@ -42,7 +42,7 @@ Metrics restricted to successful episodes report `n/a` when nothing succeeded.
 |---|---|
 | Python | 3.12.4 |
 | Stable-Baselines3 | 2.9.0 |
-| PyTorch | 2.13.0 (CPU) |
+| PyTorch | 2.13.0 (CPU) for the first policies, 2.14.0 (CPU) for later ones; each model file records its own |
 | Gymnasium | 1.3.0 |
 | Platform | Windows 11, CPU only |
 

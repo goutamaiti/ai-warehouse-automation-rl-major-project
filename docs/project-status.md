@@ -34,7 +34,7 @@ and verified; `[ ]` means not done, with the reason. Numbers come from
 - [x] Pickup and delivery, task generation, task completion
 - [x] Multiple tasks per episode (battery scenarios: 2)
 - [x] Task queue (multi-robot Live floor)
-- [x] Task priorities: normal/urgent; urgent dispatched first; per-priority turnaround (urgent 58.3 vs 187.1 ticks under load)
+- [x] Task priorities: normal/urgent; urgent dispatched first; per-priority turnaround (urgent 57.7 vs 194.0 ticks under load)
 
 ## Week 6 - Advanced navigation
 - [x] Static obstacles
