@@ -53,3 +53,4 @@ Thumbs.db
 # committed in data/ablation/ and data/stability/.
 rl_agent/models/ppo_ablation_*.zip
 rl_agent/models/ppo_battery_lr1e4_*.zip
+rl_agent/models/marl_runs/
