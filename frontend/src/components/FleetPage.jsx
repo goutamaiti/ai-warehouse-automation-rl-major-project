@@ -79,6 +79,13 @@ function requestStatus(request, robots) {
     : `robot ${request.robot_id} on its way to the pickup`;
 }
 
+/** Why a floor stopped, and that it cannot simply carry on. */
+function stopMessage(reason, driver) {
+  if (!reason?.includes('deadlocked')) return `The floor stopped: ${reason}.`;
+  const why = driver === 'ppo' ? ' These robots were trained alone, so neither gives way.' : '';
+  return `The robots jammed and none can move, so this run has ended.${why}`;
+}
+
 /** Every product ever queued, in the order it was added, ticked off once delivered. */
 function QueueTable({ requests, robots }) {
   if (!requests?.length) {
@@ -235,7 +242,12 @@ export default function FleetPage() {
     setPlaying(true);
     closeStream.current = streamFleet({
       tickSeconds: 0.12,
-      onFrame: setFrame,
+      onFrame: (next) => {
+        setFrame(next);
+        // The server ends the stream when a floor stops. Stop listening first,
+        // or the browser reports that as a dropped connection.
+        if (next.stopped) stopStream();
+      },
       onError: (problem) => {
         setError(problem.message);
         stopStream();
@@ -276,6 +288,7 @@ export default function FleetPage() {
 
   const fleet = frame?.fleet;
   const queue = frame?.queue;
+  const stopped = Boolean(frame?.stopped);
 
   if (!backendConfigured) {
     return (
@@ -381,13 +394,13 @@ export default function FleetPage() {
         </label>
         {running ? (
           <>
-            <button type="button" className="primary" onClick={onPlay}>
+            <button type="button" className="primary" onClick={onPlay} disabled={stopped}>
               {playing ? 'Pause' : 'Play'}
             </button>
-            <button type="button" onClick={() => onStep(1)} disabled={playing || busy}>
+            <button type="button" onClick={() => onStep(1)} disabled={playing || busy || stopped}>
               One step
             </button>
-            <button type="button" onClick={() => onStep(25)} disabled={playing || busy}>
+            <button type="button" onClick={() => onStep(25)} disabled={playing || busy || stopped}>
               25 steps
             </button>
             <button type="button" onClick={onStop} disabled={busy}>
@@ -413,12 +426,15 @@ export default function FleetPage() {
       ) : null}
 
       {error ? <p className="floor-error">{error}</p> : null}
-      {frame?.stopped ? (
-        <p className="floor-error">
-          The floor stopped: {frame.stopped_reason}. Press Start to run it again.
-        </p>
+      {stopped ? (
+        <div className="floor-error floor-stopped">
+          <span>{stopMessage(frame.stopped_reason, driver)}</span>
+          <button type="button" className="primary" onClick={onStart} disabled={busy}>
+            Start again
+          </button>
+        </div>
       ) : null}
-      {frame?.fleet?.stalled_robots?.length ? (
+      {!stopped && frame?.fleet?.stalled_robots?.length ? (
         <p className="floor-error">
           Stuck: {frame.fleet.stalled_robots.length > 1 ? 'robots' : 'robot'}{' '}
           {frame.fleet.stalled_robots.join(', ')} got no closer to the target for 60 steps.

@@ -145,6 +145,7 @@ def train(
         name_prefix="step",
     )
     log = TrainingLog(LOGS / f"marl_{tag}.csv", env)
+    commit = git_hash()
     began = time.time()
     model.learn(total_timesteps=steps, callback=[checkpoints, log], progress_bar=False)
     seconds = time.time() - began
@@ -161,7 +162,7 @@ def train(
                 "mix": [list(row) for row in (SMALL_ONLY if small_only else FLOOR_MIX)],
                 "masked": list(masked),
                 "weights": weights.to_dict(),
-                "git": git_hash(),
+                "git": commit,
                 "python": platform.python_version(),
                 "torch": torch.__version__,
                 "stable_baselines3": stable_baselines3.__version__,

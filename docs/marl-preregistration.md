@@ -103,4 +103,9 @@ limited to those that passed.
 
 ## Log of changes
 
-None yet.
+- **2026-11-01.** The laptop crashed with Windows stop code 0x113, a graphics driver
+  failure, with all five MAPPO runs at about 4.4M of 10M robot-steps. No test seed had
+  been opened. The five IPPO runs had already finished and passed an integrity check,
+  so they stand. All five MAPPO runs restarted from zero with the same seeds, so that
+  every run is one uninterrupted training. The partial runs are kept as
+  `crashed_mappo_s*` and are not used for anything.
