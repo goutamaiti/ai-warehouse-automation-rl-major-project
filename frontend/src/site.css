@@ -191,6 +191,14 @@ details > summary {
   margin-top: 0;
 }
 
+.floor-note {
+  margin: 0 0 1.25rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  font-size: 0.88rem;
+}
+
 .floor-empty .primary {
   margin: 0.5rem 0;
   padding: 0.65rem 1.4rem;

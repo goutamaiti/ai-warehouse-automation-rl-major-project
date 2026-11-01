@@ -534,12 +534,12 @@ export default function InfoPage() {
 
       <Section title="What does not work yet">
         <p>
-          Multi-robot operation runs, but no learned policy drives it: the trained policies have
-          never seen another robot, and Watch it run is driven by the classical controller only, so
-          nothing on it is a reinforcement-learning result. The fleet has been tested with up to 20
-          robots on the 46×30 floor and up to 8 on the 21×15 floor. Nothing here has been compared
-          with a real warehouse, and multi-agent RL is not implemented. See the repository README
-          for the roadmap.
+          The robots do not learn to work together yet. Watch it run can use a trained policy on the
+          21×15 floor, but that policy was trained alone: it sees other robots only as moving
+          obstacles, and classical rules still assign orders and drive charging trips. It is a
+          hybrid, not multi-agent RL, which is not implemented. The fleet has been tested with up to
+          20 robots on the 46×30 floor and up to 8 on the 21×15 floor. Nothing here has been compared
+          with a real warehouse. See the repository README for the roadmap.
         </p>
       </Section>
 

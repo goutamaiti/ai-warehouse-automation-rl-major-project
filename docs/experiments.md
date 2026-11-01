@@ -393,6 +393,46 @@ test. Eight chargers were enough, so the floor itself did not change. The 1,050
 is simulated robots across simulated runs: none of this has been compared with a
 real warehouse.
 
+### A trained policy on the Live floor
+
+Single-robot PPO can drive task legs on the 21x15 floor without retraining
+(`rl_agent/fleet_policy.py`). **This is a hybrid, not multi-agent RL.** Every
+robot runs `ppo_dynamic`, trained alone. It sees other robots only as the moving
+obstacles it already knows; the classical dispatcher assigns orders, and classical
+rules decide when to charge. The view was checked against the environment and is
+identical (`tests/test_fleet_policy.py`).
+
+Two choices were made on seeds 0-4 and tested on held-out seeds 2000-2009: moves
+are sampled instead of taken greedily, and the route planner drives trips to
+chargers and waiting cells, because PPO was never trained to reach those.
+
+Held-out test, `python scripts/run_fleet_studies.py ppo_fleet`: 40 orders, 10 runs
+per row, same seeds and orders for both (`data/fleet/ppo_fleet.json`). Steps are
+the median over runs that finished, so PPO's figure leaves out its failures.
+
+| Robots | A* finished | PPO finished | A* steps | PPO steps | PPO, moving traffic | PPO, tight battery |
+|---|---|---|---|---|---|---|
+| 1 | 10/10 | **9/10** | 1245.0 | 1547.0 | 10/10 | 2/10 |
+| 3 | 10/10 | **9/10** | 433.0 | 597.0 | 9/10 | 8/10 |
+| 5 | 10/10 | **8/10** | 272.0 | 385.5 | 7/10 | 0/10 |
+| 8 | 10/10 | **6/10** | 187.0 | 266.5 | 3/10 | 0/10 |
+
+**On normal batteries PPO usually finishes but A* always does, and PPO takes 24%
+to 43% more steps.** Most unfinished runs end the same way: two robots meet
+head-on in a narrow aisle, neither gives way, and the floor stops. Those robots
+never learned to yield, which is what multi-agent training would have to teach.
+The classical traffic rules are deliberately not added back, because they are
+what is being compared against.
+
+Why the Live floor uses both choices (runs finished at 1, 3, 5 and 8 robots):
+greedy moves 2/10, 7/10, 6/10, 2/10; no planner trips 0/10, 3/10, 4/10, 7/10.
+
+Two combinations are refused in the app, on these measurements. The tight battery
+finished 0 of 10 runs with 5 and 8 robots. The 46x30 floor finished 0 of 10,
+delivering 1.7 of 40 on average, because a policy's inputs are scaled to
+a floor it has never seen. Tuning seeds looked better than these figures (5 of 5
+runs at 5 robots), which is why the held-out seeds are reported.
+
 ## Summary against the research question
 
 | Question | Evidence |

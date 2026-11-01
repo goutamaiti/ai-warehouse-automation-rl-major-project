@@ -17,6 +17,9 @@ priority     Five late products marked urgent against normal on the 21x15 floor,
              4 robots, backlog of 20, seeds 0-4.
 home_floor   One whole run recorded for the website's home page, which has no
              backend to run one: 10 robots, 40 products, the first held-out seed.
+ppo_fleet    A trained single-robot policy on the Live floor against A*: 40
+             products, 1 to 8 robots, seeds 2000-2009. Sampled moves and planner
+             trips to chargers were chosen on seeds 0-4, so these seeds test them.
 """
 from __future__ import annotations
 
@@ -43,6 +46,7 @@ MAX_TICKS = 6000
 RULES = ("battery_tuned", "battery_large_floor", "default")
 FLEETS = (5, 10, 20)
 HELD_OUT_SEEDS = tuple(range(2000, 2010))
+PPO_FLEET_ORDERS = 40
 
 
 def steady_gap(n_robots: int) -> int:
@@ -252,6 +256,122 @@ def priority() -> dict:
     return {"summary": summary, "runs": runs}
 
 
+def _ppo_fleet_run(job: tuple) -> dict:
+    import torch
+
+    from rl_agent.fleet_policy import FLEET_POLICY, FleetPPOController
+
+    torch.set_num_threads(1)
+    driver, floor, rules, n_robots, seed = job
+    layout, directions = build_rmfs_layout() if floor == "rmfs" else (None, None)
+    queue = TaskQueue()
+    sim = FleetSimulation(
+        load_scenario_config(rules),
+        n_robots=n_robots,
+        layout=layout,
+        task_queue=queue,
+        directions=directions,
+    )
+    sim.reset(seed=seed)
+    if driver == "astar":
+        controller = FleetPlannerController(directions=directions)
+    else:
+        controller = FleetPPOController.load(
+            ROOT / "rl_agent" / "models" / f"{FLEET_POLICY}.zip",
+            seed=seed,
+            deterministic=driver == "ppo_greedy",
+            planner_off_task=driver != "ppo_alone",
+            directions=directions,
+        )
+    controller.reset(sim)
+    rng = np.random.default_rng(seed)
+    for _ in range(PPO_FLEET_ORDERS):
+        queue.add(*_random_product(sim.layout, rng), step=0)
+
+    tick = 0
+    while tick < MAX_TICKS and not sim.done:
+        sim.step(controller.act(sim))
+        tick += 1
+        if sim.fleet_counters()["tasks_delivered"] >= PPO_FLEET_ORDERS:
+            break
+
+    counters = sim.fleet_counters()
+    return {
+        "driver": driver,
+        "floor": floor,
+        "rules": rules,
+        "robots": n_robots,
+        "seed": seed,
+        "delivered": counters["tasks_delivered"],
+        "robots_dead": n_robots - counters["robots_alive"],
+        "stopped": sim.done,
+        "ticks": tick,
+        "blocked_by_robot": counters["blocked_by_robot"],
+        "collisions": sum(c["collisions"] for c in counters["per_robot"].values()),
+    }
+
+
+def ppo_fleet() -> dict:
+    conditions = [
+        (driver, "default", rules, n_robots)
+        for driver in ("astar", "ppo")
+        for rules in ("default", "dynamic_obstacles", "battery_tuned")
+        for n_robots in (1, 3, 5, 8)
+    ]
+    # Without sampling, then without planner trips, to show why the Live floor
+    # uses both.
+    conditions += [
+        (driver, "default", "default", n)
+        for driver in ("ppo_greedy", "ppo_alone")
+        for n in (1, 3, 5, 8)
+    ]
+    # The large floor, which no policy has ever seen.
+    conditions += [
+        (driver, "rmfs", "default", 5) for driver in ("astar", "ppo", "ppo_alone")
+    ]
+    jobs = [(*condition, seed) for condition in conditions for seed in HELD_OUT_SEEDS]
+    with ProcessPoolExecutor(max_workers=6) as pool:
+        runs = list(pool.map(_ppo_fleet_run, jobs))
+
+    rows = []
+    print(f"{'driver':10s} {'floor':8s} {'rules':18s} {'robots':>6s} {'finished':>9s} "
+          f"{'mean delivered':>15s} {'dead':>5s} {'median steps':>13s} {'blocked':>8s} {'collisions':>11s}")
+    for driver, floor, rules, n_robots in conditions:
+        group = [
+            r for r in runs
+            if (r["driver"], r["floor"], r["rules"], r["robots"]) == (driver, floor, rules, n_robots)
+        ]
+        finished = [r for r in group if r["delivered"] == PPO_FLEET_ORDERS]
+        row = {
+            "driver": driver,
+            "floor": floor,
+            "rules": rules,
+            "robots": n_robots,
+            "runs": len(group),
+            "all_delivered": len(finished),
+            "mean_delivered": statistics.mean(r["delivered"] for r in group),
+            "robots_dead": sum(r["robots_dead"] for r in group),
+            "median_ticks_when_finished": (
+                statistics.median(r["ticks"] for r in finished) if finished else None
+            ),
+            "mean_blocked": statistics.mean(r["blocked_by_robot"] for r in group),
+            "mean_collisions": statistics.mean(r["collisions"] for r in group),
+        }
+        rows.append(row)
+        median = row["median_ticks_when_finished"]
+        print(f"{driver:10s} {floor:8s} {rules:18s} {n_robots:6d} {len(finished):>6d}/{len(group):<2d} "
+              f"{row['mean_delivered']:>15.1f} {row['robots_dead']:>5d} "
+              f"{'-' if median is None else f'{median:.1f}':>13s} {row['mean_blocked']:>8.1f} "
+              f"{row['mean_collisions']:>11.1f}")
+    return {
+        "orders": PPO_FLEET_ORDERS,
+        "max_ticks": MAX_TICKS,
+        "seeds": list(HELD_OUT_SEEDS),
+        "summary": rows,
+        "runs": runs,
+    }
+
+
 def home_floor() -> dict:
     robots, products, seed = 10, 40, HELD_OUT_SEEDS[0]
     session = FleetSession(
@@ -308,6 +428,7 @@ STUDIES = {
     "one_way": one_way,
     "priority": priority,
     "home_floor": home_floor,
+    "ppo_fleet": ppo_fleet,
 }
 
 

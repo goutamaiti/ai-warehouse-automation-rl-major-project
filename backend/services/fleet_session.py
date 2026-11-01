@@ -20,10 +20,11 @@ What this module is careful about
   depends on how long someone leaves the page open, and requests arrive when a
   person decides to add them - none of which is a controlled experiment. The API
   says so, so a live number is never mistaken for a measured one.
-* **Only the classical controller drives it, for now.** The trained policies
-  have never seen another robot, and continuous operation is off-distribution
-  for them a second time. Wiring them in before that is stated plainly would
-  produce a comparison that looks fair and is not.
+* **PPO here is not multi-agent RL, and the floor says so.** A trained policy can
+  drive task legs (:mod:`rl_agent.fleet_policy`), but it has never seen another
+  robot and the classical rules still assign orders and send robots to charge.
+  The ``driver`` field of every frame states that, so a comparison with A* is
+  never read as more than it is.
 """
 
 from __future__ import annotations
@@ -55,6 +56,24 @@ BATTERY_RULES_TOO_SMALL_FOR_RMFS = frozenset({"battery_constrained", "battery_tu
 #: Rulesets scaled to the realistic floor. On the 21x15 floor the same battery is
 #: not a constraint at all, so the choice would look like a test and not be one.
 RULES_SIZED_FOR_RMFS = frozenset({"battery_large_floor"})
+
+#: The only floor size a trained policy has seen. Its inputs are scaled to the
+#: floor, so on the 46x30 floor every position means something else: measured in
+#: data/fleet/ppo_fleet.json.
+POLICY_FLOOR_SHAPE = (15, 21)
+
+#: Rules the trained policy can work under. On the tight battery it wastes the
+#: range a route planner would not: 0 of 10 runs finished with 5 robots, and 40
+#: of 50 robots ran flat (data/fleet/ppo_fleet.json).
+POLICY_RULES = frozenset({"default", "dynamic_obstacles"})
+
+#: What each driving method is, in the frame itself.
+DRIVERS = {
+    "ppo": (
+        "trained policy on task legs, trained alone and seeing other robots as "
+        "moving obstacles; classical rules assign orders and drive charging trips"
+    ),
+}
 
 
 class FleetSessionError(Exception):
@@ -118,14 +137,38 @@ class FleetSession:
             # robots the floor can actually hold.
             raise FleetSessionError(str(exc)) from exc
         self.sim.reset(seed=self.seed)
-        try:
-            self.controller = FleetPlannerController(
-                planner=controller, directions=self.directions
-            )
-        except ValueError as exc:
-            raise FleetSessionError(str(exc)) from exc
+        if controller == "ppo":
+            self.controller = self._trained_controller()
+        else:
+            try:
+                self.controller = FleetPlannerController(
+                    planner=controller, directions=self.directions
+                )
+            except ValueError as exc:
+                raise FleetSessionError(str(exc)) from exc
         self.controller.reset(self.sim)
         self.ticks = 0
+
+    def _trained_controller(self):
+        if self.sim.layout.shape != POLICY_FLOOR_SHAPE:
+            raise FleetSessionError(
+                "the trained policy has only seen the 21x15 floor; on any other "
+                "size its inputs mean something else, so use the route planner"
+            )
+        if self.config.name not in POLICY_RULES:
+            raise FleetSessionError(
+                f"the trained policy cannot work under the {self.config.name!r} "
+                "rules: on the tight battery most robots run flat, so use the "
+                "route planner"
+            )
+        # Imported here so the classical floor never pays for torch.
+        from backend.services.simulation_service import MODELS_DIR
+        from rl_agent.fleet_policy import FLEET_POLICY, FleetPPOController
+
+        path = MODELS_DIR / f"{FLEET_POLICY}.zip"
+        if not path.exists():
+            raise FleetSessionError(f"no trained policy at {path}")
+        return FleetPPOController.load(path, seed=self.seed)
 
     # ------------------------------------------------------------------
     # requests
@@ -248,6 +291,7 @@ class FleetSession:
                 "scenario": self.config.name,
                 "floor": self.floor,
                 "controller": self.controller.name,
+                "driver": DRIVERS.get(self.controller.name),
                 "n_robots": self.sim.n_robots,
                 "fleet": self.sim.fleet_counters(),
                 "stopped": self.sim.done,

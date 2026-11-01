@@ -43,8 +43,27 @@ const UNSUPPORTED = { rmfs: ['battery_tuned'], default: ['battery_large_floor'] 
 
 const supports = (floorId, scenarioId) => !(UNSUPPORTED[floorId] ?? []).includes(scenarioId);
 
+const DRIVERS = [
+  { id: 'astar', label: 'Route planner (A*)' },
+  { id: 'ppo', label: 'Trained AI (PPO), small floor only' },
+];
+
+/** The trained policy has only ever seen the 21×15 floor. */
+const supportsDriver = (floorId, driverId) => driverId !== 'ppo' || floorId === 'default';
+
+/** Rules PPO can work under. On the tight battery most robots run flat. */
+const POLICY_RULES = ['default', 'dynamic_obstacles'];
+const driverAllows = (driverId, scenarioId) =>
+  driverId !== 'ppo' || POLICY_RULES.includes(scenarioId);
+
 /** The one-click example: a floor and battery that were measured to work. */
-const EXAMPLE = { floor: 'rmfs', scenario: 'battery_large_floor', nRobots: 10, orders: 20 };
+const EXAMPLE = {
+  floor: 'rmfs',
+  scenario: 'battery_large_floor',
+  nRobots: 10,
+  orders: 20,
+  controller: 'astar',
+};
 
 /** What a request is doing right now, in words, from the frame alone. */
 function requestStatus(request, robots) {
@@ -132,6 +151,7 @@ export default function FleetPage() {
   const [nRobots, setNRobots] = useState(5);
   const [scenario, setScenario] = useState('default');
   const [floor, setFloor] = useState('default');
+  const [driver, setDriver] = useState('astar');
   const [pickup, setPickup] = useState({ row: '', col: '' });
   const [dropoff, setDropoff] = useState({ row: '', col: '' });
   const [lastAdded, setLastAdded] = useState(null);
@@ -166,7 +186,7 @@ export default function FleetPage() {
 
   const startFloor = async (plan) => {
     stopStream();
-    const payload = await startFleet({ ...plan, controller: 'astar', seed: 1000 });
+    const payload = await startFleet({ ...plan, seed: 1000 });
     setLayout(payload.layout);
     setFrame(payload.state);
     setRunning(true);
@@ -175,7 +195,7 @@ export default function FleetPage() {
   };
 
   const onStart = () =>
-    guard(() => startFloor({ scenario, nRobots: Number(nRobots), floor }));
+    guard(() => startFloor({ scenario, nRobots: Number(nRobots), floor, controller: driver }));
 
   /** Random pick points and stations, so nobody has to read coordinates. */
   const addOrders = async (floorLayout, count) => {
@@ -195,6 +215,7 @@ export default function FleetPage() {
       setFloor(EXAMPLE.floor);
       setScenario(EXAMPLE.scenario);
       setNRobots(EXAMPLE.nRobots);
+      setDriver(EXAMPLE.controller);
       const floorLayout = await startFloor(EXAMPLE);
       await addOrders(floorLayout, EXAMPLE.orders);
       play();
@@ -301,11 +322,30 @@ export default function FleetPage() {
               const next = event.target.value;
               setFloor(next);
               if (!supports(next, scenario)) setScenario('default');
+              if (!supportsDriver(next, driver)) setDriver('astar');
             }}
             disabled={running}
           >
             {FLOORS.map((option) => (
               <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Driving method
+          <select
+            value={driver}
+            onChange={(event) => {
+              const next = event.target.value;
+              setDriver(next);
+              if (!driverAllows(next, scenario)) setScenario('default');
+            }}
+            disabled={running}
+          >
+            {DRIVERS.map((option) => (
+              <option key={option.id} value={option.id} disabled={!supportsDriver(floor, option.id)}>
                 {option.label}
               </option>
             ))}
@@ -319,7 +359,11 @@ export default function FleetPage() {
             disabled={running}
           >
             {SCENARIOS.map((option) => (
-              <option key={option.id} value={option.id} disabled={!supports(floor, option.id)}>
+              <option
+                key={option.id}
+                value={option.id}
+                disabled={!supports(floor, option.id) || !driverAllows(driver, option.id)}
+              >
                 {option.label}
               </option>
             ))}
@@ -355,10 +399,18 @@ export default function FleetPage() {
           </>
         ) : (
           <button type="button" onClick={onStart} disabled={busy}>
-            Start this setup
+            {busy ? 'Starting…' : 'Start this setup'}
           </button>
         )}
       </div>
+
+      {driver === 'ppo' ? (
+        <p className="floor-note">
+          PPO drives the deliveries. It was trained alone, so it sees other robots only as moving
+          obstacles and two robots can jam head-on. The route planner still drives charging trips,
+          and classic rules assign the orders, so this is not yet multi-agent RL.
+        </p>
+      ) : null}
 
       {error ? <p className="floor-error">{error}</p> : null}
       {frame?.stopped ? (
