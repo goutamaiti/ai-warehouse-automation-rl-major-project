@@ -1,0 +1,337 @@
+{
+  "arm": "ippo",
+  "seeds": [
+    1000,
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009
+  ],
+  "chosen": [
+    {
+      "run": "ippo_s100",
+      "file": "rl_agent/models/marl_runs/ippo_s100/checkpoints/step_1999872_steps.zip",
+      "sha256": "8e6fb4944b747eb4d009ce88f61c3a57c3e788995d15ddc30f5ae89d88426d07",
+      "finished": 50,
+      "ratio": 0.9563,
+      "all_checkpoints": [
+        {
+          "file": "step_999936_steps.zip",
+          "finished": 50,
+          "ratio": 1.081
+        },
+        {
+          "file": "step_1999872_steps.zip",
+          "finished": 50,
+          "ratio": 0.9563
+        },
+        {
+          "file": "step_2999808_steps.zip",
+          "finished": 47,
+          "ratio": 2.0565
+        },
+        {
+          "file": "step_3999744_steps.zip",
+          "finished": 48,
+          "ratio": 1.7211
+        },
+        {
+          "file": "step_4999680_steps.zip",
+          "finished": 47,
+          "ratio": 2.1004
+        },
+        {
+          "file": "step_5999616_steps.zip",
+          "finished": 48,
+          "ratio": 1.7252
+        },
+        {
+          "file": "step_6999552_steps.zip",
+          "finished": 46,
+          "ratio": 2.5014
+        },
+        {
+          "file": "step_7999488_steps.zip",
+          "finished": 44,
+          "ratio": 3.1349
+        },
+        {
+          "file": "step_8999424_steps.zip",
+          "finished": 48,
+          "ratio": 1.7489
+        },
+        {
+          "file": "step_9999360_steps.zip",
+          "finished": 47,
+          "ratio": 2.1719
+        },
+        {
+          "file": "final.zip",
+          "finished": 49,
+          "ratio": 1.334
+        }
+      ]
+    },
+    {
+      "run": "ippo_s101",
+      "file": "rl_agent/models/marl_runs/ippo_s101/checkpoints/step_999936_steps.zip",
+      "sha256": "37b85a31e4d4b5bb90a85481e0fd357e6c075fc142ffc749280c888fed2c7162",
+      "finished": 50,
+      "ratio": 1.0878,
+      "all_checkpoints": [
+        {
+          "file": "step_999936_steps.zip",
+          "finished": 50,
+          "ratio": 1.0878
+        },
+        {
+          "file": "step_1999872_steps.zip",
+          "finished": 49,
+          "ratio": 1.3072
+        },
+        {
+          "file": "step_2999808_steps.zip",
+          "finished": 45,
+          "ratio": 2.837
+        },
+        {
+          "file": "step_3999744_steps.zip",
+          "finished": 47,
+          "ratio": 2.0858
+        },
+        {
+          "file": "step_4999680_steps.zip",
+          "finished": 47,
+          "ratio": 2.043
+        },
+        {
+          "file": "step_5999616_steps.zip",
+          "finished": 47,
+          "ratio": 2.0327
+        },
+        {
+          "file": "step_6999552_steps.zip",
+          "finished": 48,
+          "ratio": 1.722
+        },
+        {
+          "file": "step_7999488_steps.zip",
+          "finished": 47,
+          "ratio": 2.0513
+        },
+        {
+          "file": "step_8999424_steps.zip",
+          "finished": 48,
+          "ratio": 1.7168
+        },
+        {
+          "file": "step_9999360_steps.zip",
+          "finished": 49,
+          "ratio": 1.3297
+        },
+        {
+          "file": "final.zip",
+          "finished": 49,
+          "ratio": 1.332
+        }
+      ]
+    },
+    {
+      "run": "ippo_s102",
+      "file": "rl_agent/models/marl_runs/ippo_s102/checkpoints/step_7999488_steps.zip",
+      "sha256": "d640ea606544698a45d7fc87737f2ba8c1268adcb96407101e5d36c72736e379",
+      "finished": 50,
+      "ratio": 1.0168,
+      "all_checkpoints": [
+        {
+          "file": "step_999936_steps.zip",
+          "finished": 49,
+          "ratio": 1.3884
+        },
+        {
+          "file": "step_1999872_steps.zip",
+          "finished": 49,
+          "ratio": 1.3614
+        },
+        {
+          "file": "step_2999808_steps.zip",
+          "finished": 48,
+          "ratio": 1.7725
+        },
+        {
+          "file": "step_3999744_steps.zip",
+          "finished": 45,
+          "ratio": 2.729
+        },
+        {
+          "file": "step_4999680_steps.zip",
+          "finished": 48,
+          "ratio": 1.5914
+        },
+        {
+          "file": "step_5999616_steps.zip",
+          "finished": 49,
+          "ratio": 1.3966
+        },
+        {
+          "file": "step_6999552_steps.zip",
+          "finished": 47,
+          "ratio": 1.9483
+        },
+        {
+          "file": "step_7999488_steps.zip",
+          "finished": 50,
+          "ratio": 1.0168
+        },
+        {
+          "file": "step_8999424_steps.zip",
+          "finished": 48,
+          "ratio": 1.6204
+        },
+        {
+          "file": "step_9999360_steps.zip",
+          "finished": 47,
+          "ratio": 2.0276
+        },
+        {
+          "file": "final.zip",
+          "finished": 49,
+          "ratio": 1.4419
+        }
+      ]
+    },
+    {
+      "run": "ippo_s103",
+      "file": "rl_agent/models/marl_runs/ippo_s103/checkpoints/step_6999552_steps.zip",
+      "sha256": "4adba63f96c790b62a932d5d2f374fa2b179ed9a13fe29e3c9e0e2986764d8c2",
+      "finished": 50,
+      "ratio": 1.0946,
+      "all_checkpoints": [
+        {
+          "file": "step_999936_steps.zip",
+          "finished": 49,
+          "ratio": 1.4073
+        },
+        {
+          "file": "step_1999872_steps.zip",
+          "finished": 46,
+          "ratio": 2.4204
+        },
+        {
+          "file": "step_2999808_steps.zip",
+          "finished": 48,
+          "ratio": 1.6633
+        },
+        {
+          "file": "step_3999744_steps.zip",
+          "finished": 49,
+          "ratio": 1.3406
+        },
+        {
+          "file": "step_4999680_steps.zip",
+          "finished": 47,
+          "ratio": 2.142
+        },
+        {
+          "file": "step_5999616_steps.zip",
+          "finished": 49,
+          "ratio": 1.3387
+        },
+        {
+          "file": "step_6999552_steps.zip",
+          "finished": 50,
+          "ratio": 1.0946
+        },
+        {
+          "file": "step_7999488_steps.zip",
+          "finished": 47,
+          "ratio": 2.0723
+        },
+        {
+          "file": "step_8999424_steps.zip",
+          "finished": 47,
+          "ratio": 2.0855
+        },
+        {
+          "file": "step_9999360_steps.zip",
+          "finished": 48,
+          "ratio": 1.7523
+        },
+        {
+          "file": "final.zip",
+          "finished": 48,
+          "ratio": 1.7584
+        }
+      ]
+    },
+    {
+      "run": "ippo_s104",
+      "file": "rl_agent/models/marl_runs/ippo_s104/checkpoints/step_4999680_steps.zip",
+      "sha256": "1e80fa90483ecf49fd2b29b27f1b372cb046c7e51e5d97fa39ad487d5de7f951",
+      "finished": 48,
+      "ratio": 1.6672,
+      "all_checkpoints": [
+        {
+          "file": "step_999936_steps.zip",
+          "finished": 48,
+          "ratio": 1.7851
+        },
+        {
+          "file": "step_1999872_steps.zip",
+          "finished": 47,
+          "ratio": 2.0587
+        },
+        {
+          "file": "step_2999808_steps.zip",
+          "finished": 47,
+          "ratio": 2.055
+        },
+        {
+          "file": "step_3999744_steps.zip",
+          "finished": 46,
+          "ratio": 2.3793
+        },
+        {
+          "file": "step_4999680_steps.zip",
+          "finished": 48,
+          "ratio": 1.6672
+        },
+        {
+          "file": "step_5999616_steps.zip",
+          "finished": 48,
+          "ratio": 1.7574
+        },
+        {
+          "file": "step_6999552_steps.zip",
+          "finished": 48,
+          "ratio": 1.7099
+        },
+        {
+          "file": "step_7999488_steps.zip",
+          "finished": 48,
+          "ratio": 1.7373
+        },
+        {
+          "file": "step_8999424_steps.zip",
+          "finished": 48,
+          "ratio": 1.6727
+        },
+        {
+          "file": "step_9999360_steps.zip",
+          "finished": 48,
+          "ratio": 1.7618
+        },
+        {
+          "file": "final.zip",
+          "finished": 47,
+          "ratio": 2.1091
+        }
+      ]
+    }
+  ]
+}

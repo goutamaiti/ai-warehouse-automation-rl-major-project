@@ -1,0 +1,337 @@
+{
+  "arm": "mappo",
+  "seeds": [
+    1000,
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009
+  ],
+  "chosen": [
+    {
+      "run": "mappo_s100",
+      "file": "rl_agent/models/marl_runs/mappo_s100/checkpoints/step_7999488_steps.zip",
+      "sha256": "69abddecfe9fd37906b802f1be641745b6475e21e353f7160b159cd9714bc58f",
+      "finished": 50,
+      "ratio": 1.0024,
+      "all_checkpoints": [
+        {
+          "file": "step_999936_steps.zip",
+          "finished": 49,
+          "ratio": 1.4628
+        },
+        {
+          "file": "step_1999872_steps.zip",
+          "finished": 47,
+          "ratio": 2.1873
+        },
+        {
+          "file": "step_2999808_steps.zip",
+          "finished": 48,
+          "ratio": 1.7538
+        },
+        {
+          "file": "step_3999744_steps.zip",
+          "finished": 45,
+          "ratio": 3.3518
+        },
+        {
+          "file": "step_4999680_steps.zip",
+          "finished": 46,
+          "ratio": 2.3705
+        },
+        {
+          "file": "step_5999616_steps.zip",
+          "finished": 46,
+          "ratio": 2.6882
+        },
+        {
+          "file": "step_6999552_steps.zip",
+          "finished": 46,
+          "ratio": 2.4589
+        },
+        {
+          "file": "step_7999488_steps.zip",
+          "finished": 50,
+          "ratio": 1.0024
+        },
+        {
+          "file": "step_8999424_steps.zip",
+          "finished": 49,
+          "ratio": 1.3298
+        },
+        {
+          "file": "step_9999360_steps.zip",
+          "finished": 49,
+          "ratio": 1.3175
+        },
+        {
+          "file": "final.zip",
+          "finished": 48,
+          "ratio": 1.7468
+        }
+      ]
+    },
+    {
+      "run": "mappo_s101",
+      "file": "rl_agent/models/marl_runs/mappo_s101/checkpoints/step_6999552_steps.zip",
+      "sha256": "f6cefb6109f79e6c6095ad2d843aae5e89ad1fa0becedea5dc5dfb9d6836e0ef",
+      "finished": 49,
+      "ratio": 1.3254,
+      "all_checkpoints": [
+        {
+          "file": "step_999936_steps.zip",
+          "finished": 49,
+          "ratio": 1.4332
+        },
+        {
+          "file": "step_1999872_steps.zip",
+          "finished": 47,
+          "ratio": 2.0558
+        },
+        {
+          "file": "step_2999808_steps.zip",
+          "finished": 47,
+          "ratio": 2.0402
+        },
+        {
+          "file": "step_3999744_steps.zip",
+          "finished": 49,
+          "ratio": 1.4352
+        },
+        {
+          "file": "step_4999680_steps.zip",
+          "finished": 46,
+          "ratio": 2.582
+        },
+        {
+          "file": "step_5999616_steps.zip",
+          "finished": 48,
+          "ratio": 1.6654
+        },
+        {
+          "file": "step_6999552_steps.zip",
+          "finished": 49,
+          "ratio": 1.3254
+        },
+        {
+          "file": "step_7999488_steps.zip",
+          "finished": 49,
+          "ratio": 1.3532
+        },
+        {
+          "file": "step_8999424_steps.zip",
+          "finished": 48,
+          "ratio": 1.6918
+        },
+        {
+          "file": "step_9999360_steps.zip",
+          "finished": 49,
+          "ratio": 1.3511
+        },
+        {
+          "file": "final.zip",
+          "finished": 48,
+          "ratio": 1.6958
+        }
+      ]
+    },
+    {
+      "run": "mappo_s102",
+      "file": "rl_agent/models/marl_runs/mappo_s102/checkpoints/step_1999872_steps.zip",
+      "sha256": "ce5c079bd34b33172e1559a22899cdf3a2434f8cb2821c3deced7ee3c2b28cda",
+      "finished": 50,
+      "ratio": 0.9558,
+      "all_checkpoints": [
+        {
+          "file": "step_999936_steps.zip",
+          "finished": 50,
+          "ratio": 1.046
+        },
+        {
+          "file": "step_1999872_steps.zip",
+          "finished": 50,
+          "ratio": 0.9558
+        },
+        {
+          "file": "step_2999808_steps.zip",
+          "finished": 45,
+          "ratio": 3.1198
+        },
+        {
+          "file": "step_3999744_steps.zip",
+          "finished": 46,
+          "ratio": 2.408
+        },
+        {
+          "file": "step_4999680_steps.zip",
+          "finished": 48,
+          "ratio": 1.6894
+        },
+        {
+          "file": "step_5999616_steps.zip",
+          "finished": 46,
+          "ratio": 2.3741
+        },
+        {
+          "file": "step_6999552_steps.zip",
+          "finished": 48,
+          "ratio": 1.7952
+        },
+        {
+          "file": "step_7999488_steps.zip",
+          "finished": 50,
+          "ratio": 1.0507
+        },
+        {
+          "file": "step_8999424_steps.zip",
+          "finished": 48,
+          "ratio": 1.7303
+        },
+        {
+          "file": "step_9999360_steps.zip",
+          "finished": 48,
+          "ratio": 1.9072
+        },
+        {
+          "file": "final.zip",
+          "finished": 48,
+          "ratio": 1.6286
+        }
+      ]
+    },
+    {
+      "run": "mappo_s103",
+      "file": "rl_agent/models/marl_runs/mappo_s103/final.zip",
+      "sha256": "8e880b2e878c5eb651cf3ad85b08f9587cca64fc15e66e3523393b26c4a84b6c",
+      "finished": 49,
+      "ratio": 1.3337,
+      "all_checkpoints": [
+        {
+          "file": "step_999936_steps.zip",
+          "finished": 48,
+          "ratio": 1.778
+        },
+        {
+          "file": "step_1999872_steps.zip",
+          "finished": 47,
+          "ratio": 2.0738
+        },
+        {
+          "file": "step_2999808_steps.zip",
+          "finished": 47,
+          "ratio": 2.0753
+        },
+        {
+          "file": "step_3999744_steps.zip",
+          "finished": 47,
+          "ratio": 2.0525
+        },
+        {
+          "file": "step_4999680_steps.zip",
+          "finished": 48,
+          "ratio": 1.6844
+        },
+        {
+          "file": "step_5999616_steps.zip",
+          "finished": 47,
+          "ratio": 2.0852
+        },
+        {
+          "file": "step_6999552_steps.zip",
+          "finished": 49,
+          "ratio": 1.5355
+        },
+        {
+          "file": "step_7999488_steps.zip",
+          "finished": 48,
+          "ratio": 1.7124
+        },
+        {
+          "file": "step_8999424_steps.zip",
+          "finished": 47,
+          "ratio": 2.0684
+        },
+        {
+          "file": "step_9999360_steps.zip",
+          "finished": 49,
+          "ratio": 1.402
+        },
+        {
+          "file": "final.zip",
+          "finished": 49,
+          "ratio": 1.3337
+        }
+      ]
+    },
+    {
+      "run": "mappo_s104",
+      "file": "rl_agent/models/marl_runs/mappo_s104/checkpoints/step_9999360_steps.zip",
+      "sha256": "42c466a476919dd6e07bb83018045fb73a5c1d4a0997ebb060cb46aeaf4b6e2c",
+      "finished": 50,
+      "ratio": 0.9515,
+      "all_checkpoints": [
+        {
+          "file": "step_999936_steps.zip",
+          "finished": 49,
+          "ratio": 1.4055
+        },
+        {
+          "file": "step_1999872_steps.zip",
+          "finished": 48,
+          "ratio": 1.7127
+        },
+        {
+          "file": "step_2999808_steps.zip",
+          "finished": 46,
+          "ratio": 2.5405
+        },
+        {
+          "file": "step_3999744_steps.zip",
+          "finished": 48,
+          "ratio": 1.6959
+        },
+        {
+          "file": "step_4999680_steps.zip",
+          "finished": 46,
+          "ratio": 2.4823
+        },
+        {
+          "file": "step_5999616_steps.zip",
+          "finished": 47,
+          "ratio": 2.0208
+        },
+        {
+          "file": "step_6999552_steps.zip",
+          "finished": 49,
+          "ratio": 1.3048
+        },
+        {
+          "file": "step_7999488_steps.zip",
+          "finished": 50,
+          "ratio": 1.0639
+        },
+        {
+          "file": "step_8999424_steps.zip",
+          "finished": 48,
+          "ratio": 1.6956
+        },
+        {
+          "file": "step_9999360_steps.zip",
+          "finished": 50,
+          "ratio": 0.9515
+        },
+        {
+          "file": "final.zip",
+          "finished": 50,
+          "ratio": 0.9749
+        }
+      ]
+    }
+  ]
+}
