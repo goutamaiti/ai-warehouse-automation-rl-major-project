@@ -1,0 +1,12 @@
+{
+  // The public FloorCheck website: static files only, served by Cloudflare.
+  // Deployed by scripts/publish_cloudflare.ps1 (`npx wrangler deploy`).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "floorcheck",
+  "compatibility_date": "2026-11-13",
+  "assets": {
+    // Only the built site. Never point this at frontend/ itself: that would
+    // publish the source, node_modules and .env.local.
+    "directory": "./frontend/dist"
+  }
+}

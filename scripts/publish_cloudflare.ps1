@@ -1,4 +1,5 @@
-# Publishes the FloorCheck website to Cloudflare Pages, and optionally opens the
+# Publishes the FloorCheck website to Cloudflare (static assets, see wrangler.jsonc),
+# and optionally opens the
 # local API to it through a Cloudflare quick tunnel.
 #
 #   .\scripts\publish_cloudflare.ps1              site + live backend from this laptop
@@ -9,11 +10,11 @@
 # quick tunnel ends when this script ends, and gets a new address on every start,
 # which is why the script re-uploads api-config.json each time.
 #
-# First run only: `npx wrangler login`, then
-#   npx wrangler pages project create floorcheck --production-branch main
+# First run only: `npx wrangler login`. The site's address is set by the Worker
+# name in wrangler.jsonc and the account's workers.dev subdomain.
 
 param(
-    [string]$Project = "floorcheck",
+    [string]$Site = "https://floorcheck.ai-warehouse-automation-rl-major-project.workers.dev",
     [switch]$StaticOnly
 )
 
@@ -21,7 +22,7 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 Set-Location $root
 $dist = Join-Path $root "frontend\dist"
-$siteOrigin = "https://$Project.pages.dev"
+$siteOrigin = $Site.TrimEnd("/")
 $cloudflared = "C:\Program Files (x86)\cloudflared\cloudflared.exe"
 $logDir = Join-Path $env:TEMP "floorcheck-publish"
 New-Item -ItemType Directory -Force $logDir | Out-Null
@@ -62,8 +63,8 @@ if (-not $StaticOnly) {
     Write-Host "Tunnel: $tunnelUrl" -ForegroundColor Green
 }
 
-Write-Host "Uploading to Cloudflare Pages ($Project)..." -ForegroundColor Cyan
-npx wrangler pages deploy $dist --project-name $Project --branch main --commit-dirty=true
+Write-Host "Uploading to Cloudflare..." -ForegroundColor Cyan
+npx wrangler deploy
 if ($LASTEXITCODE -ne 0) { throw "upload failed" }
 
 Write-Host ""

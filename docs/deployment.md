@@ -62,15 +62,16 @@ live episode plus a PPO forward pass per step does not fit the model of a short
 serverless invocation, and the trained policy would have to be loaded on every
 cold start.
 
-## Cloudflare Pages, with the live backend from this laptop
+## Cloudflare, with the live backend from this laptop
 
-The public site is on Cloudflare Pages. The live backend (Live floor, PPO runs,
+The public site is served by Cloudflare as static assets (`wrangler.jsonc`,
+only `frontend/dist` is uploaded) at
+https://floorcheck.ai-warehouse-automation-rl-major-project.workers.dev. The live backend (Live floor, PPO runs,
 the team-trained robots) is opened from this laptop through a Cloudflare quick
 tunnel, so it works only while the laptop runs it.
 
 ```powershell
 npx wrangler login                                             # once
-npx wrangler pages project create floorcheck --production-branch main   # once
 .\scripts\publish_cloudflare.ps1              # site + live backend, until Ctrl+C
 .\scripts\publish_cloudflare.ps1 -StaticOnly  # site only
 ```
