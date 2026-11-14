@@ -32,7 +32,7 @@ in Python plus a React dashboard.
 | Multiple training seeds | **Run** - every PPO policy trained with 3 seeds; see [Across training seeds](#across-training-seeds) |
 | Reward-weight ablation study | **Run** - 5 terms x 3 seeds; progress shaping and the collision penalty matter, energy/step/waiting showed no measurable effect; see [Reward-weight ablation](#reward-weight-ablation) |
 
-Tests: `349 passed`, including a 50-test frozen-contract tripwire that pins the
+Tests: `391 passed`, including a 50-test frozen-contract tripwire that pins the
 exact single-robot behaviour every result was measured with. Two one-command
 checks prove the demo end to end (`scripts/verify_live_floor.py`,
 `scripts/verify_single_robot.py`; see [Testing](#testing)). Every number in this
@@ -223,7 +223,7 @@ backend/        FastAPI service (scenarios, replays, live runs)
 frontend/       React + Vite dashboard (deployed to Vercel)
 configs/        scenario YAML files - one file fully defines an experiment
 data/           real experiment output: replays, results, training logs
-tests/          349 tests: simulator, env, planners, fleet, analytics, API, frozen contract
+tests/          391 tests: simulator, env, planners, fleet, analytics, API, frozen contract
 docs/           architecture, RL formulation, experiments, deployment
 scripts/        run_experiments.py (reproduce results), verify_*.py (pre-demo proof)
 ```

@@ -282,6 +282,61 @@ episodes. Source: `data/stability/summary.md`
   selection.
 * **Still below the planner.** A* and BFS deliver 30/30 on every seed.
 
+## Dijkstra, the third classical planner
+
+`baselines/dijkstra.py` expands cells in order of the cost spent to reach them.
+Every move on this grid costs one, so it must return paths of the same length as
+BFS and A*. It was run on the same 30 episodes of all six scenarios with
+`python scripts/run_dijkstra_dqn_study.py dijkstra`, after A* and BFS reproduced
+their committed figures exactly (`data/dijkstra/summary.json`).
+
+| Scenario | Success (all three) | Steps, A* | Steps, BFS and Dijkstra | Cells searched, A* | Cells searched, BFS and Dijkstra |
+|---|---|---|---|---|---|
+| `simple_static` | 30/30 | 19.60 | 19.60 | 214.0 | 597.0 |
+| `default` | 30/30 | 27.87 | 27.87 | 489.0 | 1,719.1 |
+| `complex_static` | 30/30 | 44.37 | 44.37 | 1,203.2 | 4,831.6 |
+| `dynamic_obstacles` | 30/30 | 30.50 | 31.57 | 633.6 | 1,954.6 |
+| `battery_constrained` and `battery_tuned` | 30/30 | 70.50 | 70.50 | 1,015.9 | 3,666.9 |
+
+* **Dijkstra drove exactly the same route as BFS in every one of the 180
+  episodes.** On a grid where every move costs the same, the two algorithms are
+  the same search, so the choice between them cannot change any result above.
+* **A* searches 2.8x to 4.0x fewer cells for the same route.** That is what its
+  distance estimate buys. It is a saving in planning work, not in the route.
+* Dijkstra is not offered in the app's controller list: it adds nothing a user
+  could see that BFS does not already show.
+
+## DQN, a second learning algorithm
+
+Did PPO succeed because of something special about PPO, or because the task and
+reward can be learned? `rl_agent/train_dqn.py` trains a DQN on `default` with the
+same observation, the same reward and the same 300,000-step budget as
+`ppo_default`, on training seeds 0, 1 and 2. Its settings are Stable-Baselines3
+defaults except a smaller replay buffer, 5,000 random steps first and exploration
+over the first 30% of training; no search was run. Each run took about 290 s.
+Evaluated with `python scripts/run_dijkstra_dqn_study.py dqn` on episodes
+1000-1029, after A* and `ppo_default` reproduced their committed figures
+(`data/dqn/summary.json`).
+
+| Controller | Success | Steps | Path efficiency | Reward |
+|---|---|---|---|---|
+| A* | 30/30 | 27.87 | 1.000 | 50.19 |
+| PPO, seeds 0 / 1 / 2 | 30/30 each | 27.87 each | 1.000 each | 50.19 each |
+| DQN seed 0, final | 30/30 | 28.00 | 0.997 | 50.19 |
+| DQN seed 1, final | 30/30 | 27.87 | 1.000 | 50.19 |
+| DQN seed 2, final | 30/30 | 27.87 | 1.000 | 50.19 |
+| DQN, best checkpoint, seeds 0 / 1 / 2 | 30/30 each | 27.87 each | 1.000 each | 50.19 each |
+
+* **DQN learned the task on every seed.** Five of the six DQN models drove a
+  shortest path in all 30 episodes. The sixth, seed 0's final model, took four
+  extra steps in total across the 30 episodes.
+* So the environment and reward are learnable by a value-based method as well as
+  by PPO; the static-floor result is not a property of one algorithm.
+* This is the easiest learned scenario. DQN was not trained on the moving
+  traffic or battery scenarios, so nothing is claimed about it there. The DQN
+  model files are not committed (`.gitignore`); each run's settings and library
+  versions are in `data/dqn/run_metadata_s*.json`.
+
 ## Multi-robot Live floor (demonstration, not a measured result)
 
 The Live floor runs several robots on a shared task queue. By default the classical
@@ -517,6 +572,7 @@ runs at 5 robots), which is why the held-out seeds are reported.
 | Does RL help when the warehouse is dynamic? | It is faster (28.93 vs 30.50 steps) but collides 0.47 times per episode where A* never does. No net reward advantage. |
 | Does RL handle battery constraints? | Not under the original reward (0/30: dying paid; 6 of 90 across three seeds). After correcting the depletion penalty and training for 2M steps, 27/30 - and 72 of 90 across three seeds (27, 26, 19). Keeping the best checkpoint raises it to 82 of 90 (30, 27, 25) and removes camping. Learnable, seed-dependent, and still below the planner's 30/30. |
 | Which reward terms matter? | Progress shaping (45 of 90 without it, against 90 of 90) and the collision penalty (2.3x more collisions without it). Energy, step and waiting terms had no measurable effect on `dynamic_obstacles`. |
+| Does the result depend on the algorithm? | No on `default`: DQN also reached 30/30 on three seeds, five of six models on a shortest path every episode. Dijkstra drove exactly BFS's routes on all 180 episodes. |
 | Is the comparison fair? | It is biased *against* RL: the planners get the full map and every obstacle position; PPO gets a 5x5 patch. |
 
 ## Threats to validity

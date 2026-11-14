@@ -55,3 +55,4 @@ Thumbs.db
 rl_agent/models/ppo_ablation_*.zip
 rl_agent/models/ppo_battery_lr1e4_*.zip
 rl_agent/models/marl_runs/
+rl_agent/models/dqn_*.zip

@@ -102,7 +102,8 @@ controllers that matter. It solved almost nothing, so it carried no information.
 
 **"Why PPO and not DQN?"** Dense, shaped reward and a small discrete action
 space: PPO's clipped on-policy updates are stable there and need no replay
-buffer. Q-Learning/DQN validation was planned and skipped deliberately.
+buffer. DQN was trained afterwards as a check, on `default` with the same
+budget: 30/30 on three seeds, so the task is not tuned to PPO.
 
 **"How do priorities work?"** Two levels, normal and urgent. Every waiting
 urgent product is dispatched before any normal one; within a level, first come

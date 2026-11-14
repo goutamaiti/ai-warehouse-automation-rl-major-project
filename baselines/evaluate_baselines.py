@@ -29,6 +29,7 @@ from .controller import PlannerPolicy, RandomPolicy
 CONTROLLERS = {
     "astar": lambda: PlannerPolicy(planner="astar"),
     "bfs": lambda: PlannerPolicy(planner="bfs"),
+    "dijkstra": lambda: PlannerPolicy(planner="dijkstra"),
     "random": lambda: RandomPolicy(seed=0),
 }
 

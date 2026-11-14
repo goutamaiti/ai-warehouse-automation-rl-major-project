@@ -28,7 +28,7 @@ and verified; `[ ]` means not done, with the reason. Numbers come from
 - [x] PPO (Stable-Baselines3) training pipeline, model save/load, checkpoints, best-model
 - [x] Six policies trained, one per scenario
 - [x] Learning curves exported from the training logs (3 runs with logs kept)
-- [ ] Q-Learning / DQN validation - skipped deliberately (the memo allows it; PPO went straight in)
+- [x] DQN validation on `default`: 30/30 on training seeds 0, 1 and 2, same budget as PPO (`data/dqn/`)
 
 ## Week 5 - Tasks
 - [x] Pickup and delivery, task generation, task completion
@@ -51,7 +51,7 @@ and verified; `[ ]` means not done, with the reason. Numbers come from
 - [x] Three training seeds per policy (`data/seeds/summary.md`)
 - [x] All 540 published episodes reproduce exactly with the current code
 - [x] Reward-weight ablation: 5 terms x 3 seeds on `dynamic_obstacles` - progress shaping (45/90 without it) and collision penalty (2.3x collisions without it) matter; energy/step/waiting no measurable effect (`data/ablation/`)
-- [ ] Dijkstra - not needed (uniform-cost grid: same paths as BFS)
+- [x] Dijkstra baseline: identical routes to BFS on all 180 episodes; A* searches 2.8-4.0x fewer cells (`data/dijkstra/`)
 
 ## Week 8 - Dashboard
 - [x] React website under the working name FloorCheck: Home, Test a plan, Watch it run, The research, in plain language
@@ -65,7 +65,7 @@ and verified; `[ ]` means not done, with the reason. Numbers come from
 
 ## Week 9 - Integration and testing
 - [x] FastAPI backend (16 endpoints), hostile-input hardened (fuzzed: no 5xx, no traceback leaks, no path traversal)
-- [x] 349 automated tests, including a 50-test frozen-contract tripwire
+- [x] 391 automated tests, including a 50-test frozen-contract tripwire
 - [x] `run_test_cases.py` - 27 demo test cases (functional, input validation, error handling), expected vs actual, against the live API: 27/27 (`docs/test-cases.md`)
 - [x] `verify_live_floor.py` - 8 scenarios, 112/112 products, nearest robot, correct cells
 - [x] `verify_single_robot.py` - every scenario x controller, same PPO models as published, 540/540 episodes

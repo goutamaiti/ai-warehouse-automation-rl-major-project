@@ -17,8 +17,9 @@ from simulation.navigation import DIRECTIONS, Position, bfs_distance_field
 
 from .astar import PlanResult, astar
 from .bfs import bfs
+from .dijkstra import dijkstra
 
-PLANNERS = {"astar": astar, "bfs": bfs}
+PLANNERS = {"astar": astar, "bfs": bfs, "dijkstra": dijkstra}
 
 
 def _action_towards(current: Position, nxt: Position) -> int:
