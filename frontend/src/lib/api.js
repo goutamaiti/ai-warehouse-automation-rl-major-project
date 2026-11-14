@@ -4,13 +4,42 @@
  * Two sources, in this order:
  *  1. Static replays and result files copied out of ../data at build time.
  *     This is what the deployed (Vercel) site uses and it always works.
- *  2. The FastAPI backend, used only when VITE_API_BASE is configured. It adds
+ *  2. The FastAPI backend, used only when VITE_API_BASE or api-config.json names it. It adds
  *     live episode runs on top of the static data.
  */
 
-const RAW_BASE = import.meta.env.VITE_API_BASE ?? '';
-export const API_BASE = RAW_BASE.replace(/\/+$/, '');
-export const backendConfigured = API_BASE.length > 0;
+const clean = (base) => String(base).replace(/\/+$/, '');
+
+// Live bindings: loadRuntimeConfig() may replace them before the app renders.
+export let API_BASE = clean(import.meta.env.VITE_API_BASE ?? '');
+export let backendConfigured = API_BASE.length > 0;
+
+/**
+ * Reads `api-config.json` next to the page, if the host put one there.
+ *
+ * A Cloudflare quick tunnel gets a new address every time it starts, so the
+ * deployed site cannot have the API address baked in at build time. Publishing
+ * a one-line `{"apiBase": "https://..."}` file is enough to point the site at
+ * the current tunnel. Without the file the build-time VITE_API_BASE is used.
+ */
+export async function loadRuntimeConfig() {
+  try {
+    const response = await fetch('api-config.json', { cache: 'no-store' });
+    if (!response.ok) return;
+    const config = await response.json();
+    if (typeof config.apiBase !== 'string' || !/^https?:\/\//.test(config.apiBase)) return;
+    // The tunnel lives only while the laptop serving it is on. Use it only if it
+    // answers now; otherwise the visitor gets the static site, not broken buttons.
+    const base = clean(config.apiBase);
+    const health = await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(5000) });
+    if (health.ok) {
+      API_BASE = base;
+      backendConfigured = true;
+    }
+  } catch {
+    // No file, no answer, or the dev server answered with the page itself: keep the default.
+  }
+}
 
 async function getJson(url, options) {
   const response = await fetch(url, options);

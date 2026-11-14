@@ -8,7 +8,7 @@ machine with a CPU and no request timeout.
 
 | Part | Where | Why |
 |---|---|---|
-| Dashboard (`frontend/`) | Vercel (static) | Plain Vite build, no server needed |
+| Dashboard (`frontend/`) | Cloudflare Pages or Vercel (static) | Plain Vite build, no server needed |
 | Recorded episodes and results | Bundled into the site at build time | The demo works with no backend at all |
 | FastAPI backend (`backend/`) | Optional, any host that runs Python | Only needed for *live* runs from the browser |
 | PPO training (`rl_agent/train.py`) | Local machine | Minutes of CPU per run; never triggered over HTTP |
@@ -61,6 +61,35 @@ The backend is *not* deployed as a Vercel serverless function on purpose: a
 live episode plus a PPO forward pass per step does not fit the model of a short
 serverless invocation, and the trained policy would have to be loaded on every
 cold start.
+
+## Cloudflare Pages, with the live backend from this laptop
+
+The public site is on Cloudflare Pages. The live backend (Live floor, PPO runs,
+the team-trained robots) is opened from this laptop through a Cloudflare quick
+tunnel, so it works only while the laptop runs it.
+
+```powershell
+npx wrangler login                                             # once
+npx wrangler pages project create floorcheck --production-branch main   # once
+.\scripts\publish_cloudflare.ps1              # site + live backend, until Ctrl+C
+.\scripts\publish_cloudflare.ps1 -StaticOnly  # site only
+```
+
+How it fits together:
+
+* The site is built with `--mode cloudflare`, whose `frontend/.env.cloudflare`
+  clears `VITE_API_BASE`, so a developer's `.env.local` address never reaches
+  the public build.
+* A quick tunnel gets a new `*.trycloudflare.com` address on every start, so the
+  address is not built in. The script writes it to `api-config.json` beside the
+  page and uploads the site again; the site reads that file before it renders.
+* The site uses the tunnel only if `/api/health` answers within 5 seconds.
+  When the laptop is off, visitors get the static site (replays, results, Test a
+  plan with A* and BFS) and the Live floor says the simulator is switched off.
+* The API accepts requests only from the site's own origin (`ALLOWED_ORIGINS`).
+
+Limits: every visitor shares one Live floor, because the backend holds a
+single fleet session; and the laptop does the computing for anyone who opens it.
 
 ## Running everything locally
 

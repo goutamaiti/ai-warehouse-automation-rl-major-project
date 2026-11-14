@@ -300,8 +300,9 @@ export default function FleetPage() {
         <div className="floor-empty">
           <h2>This page needs the simulator running</h2>
           <p>
-            The live floor drives a warehouse that is really running, and this public site does
-            not host the simulator. You can see a recorded run on the{' '}
+            The live floor drives a warehouse that is really running. The simulator runs on the
+            project team&apos;s computer and is switched off right now. You can see a recorded run on
+            the{' '}
             <a href="#/">home page</a>, or draw your own warehouse on{' '}
             <a href="#/test">Test a plan</a>.
           </p>
