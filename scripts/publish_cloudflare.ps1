@@ -1,4 +1,4 @@
-# Publishes the FloorCheck website to Cloudflare (static assets, see wrangler.jsonc),
+﻿# Publishes the FloorCheck website to Cloudflare (static assets, see wrangler.jsonc),
 # and optionally opens the
 # local API to it through a Cloudflare quick tunnel.
 #
@@ -33,6 +33,8 @@ if ($LASTEXITCODE -ne 0) { throw "frontend build failed" }
 
 $api = $null
 $tunnel = $null
+# On any error, stop what this script started rather than leave it running.
+trap { foreach ($p in @($tunnel, $api)) { if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id -Force } }; break }
 $configFile = Join-Path $dist "api-config.json"
 if (Test-Path $configFile) { Remove-Item $configFile }
 
@@ -64,7 +66,7 @@ if (-not $StaticOnly) {
 }
 
 Write-Host "Uploading to Cloudflare..." -ForegroundColor Cyan
-npx wrangler deploy
+npx --yes wrangler deploy
 if ($LASTEXITCODE -ne 0) { throw "upload failed" }
 
 Write-Host ""
