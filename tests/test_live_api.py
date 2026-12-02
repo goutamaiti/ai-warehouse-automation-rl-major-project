@@ -18,7 +18,7 @@ def client(monkeypatch, tmp_path):
 
     def tiny(scenario, timesteps):
         # Real training, just small: the API is tested on a genuine run.
-        return LiveTrainingRun(scenario, 4_096 if timesteps is None else timesteps, snapshot_every=4_096, live_dir=tmp_path)
+        return LiveTrainingRun(scenario, 4_096 if timesteps is None else timesteps, live_dir=tmp_path)
 
     monkeypatch.setattr(live_api, "RUN_FACTORY", tiny)
     monkeypatch.setattr(live_api, "_current", None)
@@ -72,11 +72,9 @@ def test_history_survives_finish(client):
     assert client.post("/api/live/start", json={"scenario": "default", "timesteps": 8_192}).status_code == 200
     st = wait_state(client, {"finished"})
     assert st["timesteps_done"] >= 8_192
-    snaps = client.get("/api/live/snapshots").json()
-    assert snaps and snaps[0]["timestep"] == 0
-    assert client.get("/api/live/snapshots", params={"since": len(snaps)}).json() == []
+    frame = client.get("/api/live/frame").json()
+    assert frame["timestep"] > 0 and len(frame["robots"]) == 8
     assert client.get("/api/live/curve").json()
-    assert client.get("/api/live/exploration/latest").json()["replay"]["frames"]
 
 
 def test_stop_via_api(client):
@@ -85,6 +83,6 @@ def test_stop_via_api(client):
     assert wait_state(client, {"stopped"}, 120)["state"] == "stopped"
 
 
-@pytest.mark.parametrize("path", ["/status", "/floors", "/snapshots", "/curve", "/exploration/latest"])
+@pytest.mark.parametrize("path", ["/status", "/floors", "/curve", "/frame"])
 def test_reads_refused_through_tunnel(client, path):
     assert client.get("/api/live" + path, headers={"cf-connecting-ip": "1.2.3.4"}).status_code == 403

@@ -26,7 +26,9 @@ function batteryColor(state, COLORS) {
   return COLORS.battery;
 }
 
-export default function WarehouseCanvas({ layout, frame, trail = [] }) {
+const NONE = [];
+
+export default function WarehouseCanvas({ layout, frame, trail = [], pastPaths = NONE, currentPath = null, legend = true }) {
   const canvasRef = useRef(null);
   const wrapperRef = useRef(null);
   const COLORS = useMapTheme();
@@ -66,6 +68,31 @@ export default function WarehouseCanvas({ layout, frame, trail = [] }) {
       trail.forEach(([row, col]) => {
         ctx.fillRect(col * cellSize + 2, row * cellSize + 2, cellSize - 4, cellSize - 4);
       });
+
+      // 2b. path lines (live training): earlier attempts fainter, the current one bold
+      const line = (path, alpha, width) => {
+        if (!path || path.length < 2) return;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = COLORS.robot;
+        ctx.lineWidth = width;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        path.forEach(([row, col], i) => {
+          const x = col * cellSize + cellSize / 2;
+          const y = row * cellSize + cellSize / 2;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.restore();
+      };
+      // pastPaths is oldest first: the oldest is the faintest.
+      pastPaths.forEach((path, i) => {
+        line(path, 0.08 + (0.4 * (i + 1)) / (pastPaths.length + 1), Math.max(1, cellSize / 8));
+      });
+      line(currentPath, 0.95, Math.max(2, cellSize / 4));
 
       if (!frame) return;
 
@@ -132,12 +159,12 @@ export default function WarehouseCanvas({ layout, frame, trail = [] }) {
     const observer = new ResizeObserver(draw);
     observer.observe(wrapper);
     return () => observer.disconnect();
-  }, [layout, frame, trail, COLORS]);
+  }, [layout, frame, trail, pastPaths, currentPath, COLORS]);
 
   return (
     <div className="canvas-wrapper" ref={wrapperRef}>
       <canvas ref={canvasRef} />
-      <ul className="legend">
+      {legend && (<ul className="legend">
         <li><span className="swatch" style={{ background: COLORS.robot }} /> empty robot</li>
         <li><span className="swatch" style={{ background: COLORS.robotCarrying, borderColor: COLORS.robotOutline }} /> carrying</li>
         <li><span className="swatch" style={{ background: COLORS.obstacle }} /> moving traffic</li>
@@ -147,7 +174,7 @@ export default function WarehouseCanvas({ layout, frame, trail = [] }) {
         <li><CellSwatch type={CELL.STORAGE} size={14} /> pick point</li>
         <li><CellSwatch type={CELL.PACKING} size={14} /> packing</li>
         <li><CellSwatch type={CELL.CHARGING} size={14} /> charger</li>
-      </ul>
+      </ul>)}
     </div>
   );
 }

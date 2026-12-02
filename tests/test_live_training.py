@@ -57,27 +57,40 @@ def wait_until(check, timeout):
     return False
 
 
-def test_tiny_run_produces_real_history(tmp_path):
-    run = LiveTrainingRun("default", 8_192, snapshot_every=4_096, live_dir=tmp_path)
+def test_tiny_run_streams_every_training_robot(tmp_path):
+    run = LiveTrainingRun("default", 8_192, live_dir=tmp_path)
     run.start()
     run.join(timeout=300)
     st = run.status()
     assert st["state"] == "finished", st
-    assert st["timesteps_done"] >= 8_192
-    snaps = run.snapshots()
-    assert snaps[0]["timestep"] == 0 and len(snaps) >= 3
-    assert all(s["replay"]["seed"] == 1000 for s in snaps)
-    assert [s["timestep"] for s in snaps] == sorted(s["timestep"] for s in snaps)
+    assert st["timesteps_done"] >= 8_192 and st["n_robots"] == 8
+    frame = run.frame()
+    assert frame["timestep"] > 0 and len(frame["robots"]) == 8
+    for robot in frame["robots"]:
+        assert robot["path"][-1] == robot["frame"]["robot"]["position"]
+        assert len(robot["past"]) <= 5
+        assert robot["layout"]["width"] > 0
+    # Robots finish episodes during 8k steps, so some history exists.
+    assert any(r["past"] for r in frame["robots"])
     assert run.curve()
-    assert run.latest_clip()["replay"]["frames"]
     assert (tmp_path / st["run_id"] / "model.zip").exists()
     assert (tmp_path / st["run_id"] / "history.json").exists()
+
+
+def test_paths_move_one_cell_at_a_time(tmp_path):
+    run = LiveTrainingRun("default", 4_096, live_dir=tmp_path)
+    run.start()
+    run.join(timeout=300)
+    for robot in run.frame()["robots"]:
+        for path in robot["past"] + [robot["path"]]:
+            for (r1, c1), (r2, c2) in zip(path, path[1:]):
+                assert abs(r1 - r2) + abs(c1 - c2) == 1
 
 
 def test_committed_artifacts_untouched(tmp_path):
     models = Path(__file__).resolve().parents[1] / "rl_agent" / "models"
     before = {p: p.read_bytes() for p in models.glob("*.zip")}
-    run = LiveTrainingRun("default", 4_096, snapshot_every=4_096, live_dir=tmp_path)
+    run = LiveTrainingRun("default", 4_096, live_dir=tmp_path)
     run.start()
     run.join(300)
     assert {p: p.read_bytes() for p in models.glob("*.zip")} == before
@@ -102,13 +115,6 @@ def test_failure_is_reported(tmp_path, monkeypatch):
     run.join(60)
     assert run.status()["state"] == "failed"
     assert "env broke" in run.status()["error"]
-
-
-def test_no_snapshot_after_stop(tmp_path):
-    run = LiveTrainingRun("default", 4_096, live_dir=tmp_path)
-    run.stop()
-    run._snapshot(None, 5)  # would crash on a None model if it ran
-    assert run.snapshots() == []
 
 
 def test_failure_message_keeps_original_cause(tmp_path, monkeypatch):

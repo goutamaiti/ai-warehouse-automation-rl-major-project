@@ -147,11 +147,13 @@ backend has live training switched on.
   auto-reload. A run is lost on restart. Runs over 600,000 steps are marked as long; on this computer
   training runs at roughly 2,000–4,000 steps a second, so 2,000,000 steps takes about 10–20 minutes,
   and the status line shows the time left at the current speed.
-- **Snapshots.** Every 5% of the run the current policy drives one deterministic
-  episode on seed 1000, the first of the paper's 30 test episodes. "Raw
-  exploration" shows short clips from the training itself, exploration included.
+- **What you see.** The 8 robots PPO is training, refreshed about ten times a
+  second from the training loop. Each draws its current path in bold and its last
+  five attempts in fainter lines. Training runs far faster than the screen, so each
+  picture is the latest moment, not every move. Beside them, the reward of every
+  finished training episode.
 - **Nothing committed changes.** A run writes only to `data/live/<run-id>/`
-  (git-ignored): the final model, Monitor logs and `history.json`.
+  (git-ignored): the final model, Monitor logs and `history.json` (status and reward curve).
 - **Not from the internet.** Every live route refuses any request that came through
   a proxy or tunnel (a `cf-connecting-ip`, `x-forwarded-for` or `forwarded`
   header), and `scripts/publish_cloudflare.ps1` does not switch the flag on.

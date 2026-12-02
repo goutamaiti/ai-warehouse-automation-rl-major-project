@@ -1,14 +1,13 @@
 """Live PPO training that the dashboard can watch while it happens.
 
 Nothing here is recorded in advance. A run trains a fresh PPO policy with the
-same settings as the paper's study for that floor, and while it trains it
-records three things, all from this run only:
+same settings as the paper's study for that floor. While it trains, the page
+can read, from this run only:
 
-* a *snapshot*: every ``snapshot_every`` steps the current policy drives one
-  deterministic episode on seed 1000 (test episode 1 in the paper);
-* the *curve*: one point per finished training episode (Monitor stats);
-* *exploration clips*: short stretches of what training env 0 is actually
-  doing, random exploration included.
+* the *live frame*: where each of the parallel training robots is right now,
+  the path of its current attempt and the paths of its last few attempts,
+  refreshed about ten times a second from the training loop itself;
+* the *curve*: one point per finished training episode (Monitor stats).
 
 Outputs go to ``data/live/<run-id>/`` only, which is git-ignored, so a live
 run can never touch the committed models or results.
@@ -27,7 +26,8 @@ from scripts.run_experiments import TRAINED_SCENARIOS
 from .simulation_service import REPO_ROOT, InvalidInputError, ServiceError, load_scenario_config
 
 LIVE_DIR = Path(os.getenv("WAREHOUSE_LIVE_DIR", REPO_ROOT / "data" / "live"))
-SNAPSHOT_SEED = 1000
+PAST_TRAILS = 5
+FRAME_INTERVAL_S = 0.1
 MAX_LIVE_TIMESTEPS = 5_000_000
 LONG_RUN_STEPS = 600_000
 
@@ -65,32 +65,22 @@ import json  # noqa: E402
 import threading  # noqa: E402
 import time  # noqa: E402
 import uuid  # noqa: E402
+from collections import deque  # noqa: E402
 from dataclasses import asdict  # noqa: E402
 
-from analytics.runner import run_episode  # noqa: E402
 from environment import make_env  # noqa: E402
-from simulation.renderer import EpisodeRecorder  # noqa: E402
 
-CLIP_CONTROLLER = "ppo (training, exploring)"
+
+def _pos(sim) -> list[int]:
+    return [int(v) for v in sim.robot.position]
 
 
 class LiveTrainingRun:
     """One real PPO training run in a background thread, observable while it runs."""
 
-    def __init__(
-        self,
-        scenario: str,
-        timesteps: int | None,
-        snapshot_every: int | None = None,
-        clip_frames: int = 60,
-        live_dir: Path = LIVE_DIR,
-    ) -> None:
+    def __init__(self, scenario: str, timesteps: int | None, live_dir: Path = LIVE_DIR) -> None:
         self.config, self.differs_from_paper = build_live_config(scenario, timesteps)
         self.scenario = scenario
-        rollout = self.config.n_envs * self.config.n_steps
-        self.snapshot_every = snapshot_every or max(self.config.total_timesteps // 20, rollout)
-        self.clip_every = rollout
-        self.clip_frames = clip_frames
         self.run_id = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
         self.out_dir = Path(live_dir) / self.run_id
         self._lock = threading.Lock()
@@ -101,9 +91,8 @@ class LiveTrainingRun:
         self._done = 0
         self._started = 0.0
         self._ended: float | None = None
-        self._snapshots: list[dict[str, Any]] = []
         self._curve: list[dict[str, Any]] = []
-        self._clip: dict[str, Any] | None = None
+        self._frame: dict[str, Any] | None = None
 
     # -- control --------------------------------------------------------------
     def start(self) -> None:
@@ -134,45 +123,21 @@ class LiveTrainingRun:
                 "steps_per_s": round(self._done / elapsed, 1) if elapsed > 0 else 0.0,
                 "differs_from_paper": self.differs_from_paper,
                 "long_run": self.config.total_timesteps > LONG_RUN_STEPS,
-                "snapshot_seed": SNAPSHOT_SEED,
-                "snapshot_every": self.snapshot_every,
+                "n_robots": self.config.n_envs,
+                "past_trails": PAST_TRAILS,
                 "config": {k: (list(v) if isinstance(v, tuple) else v) for k, v in asdict(self.config).items()},
             }
-
-    def snapshots(self, since: int = 0) -> list[dict[str, Any]]:
-        with self._lock:
-            return list(self._snapshots[since:])
 
     def curve(self, since: int = 0) -> list[dict[str, Any]]:
         with self._lock:
             return list(self._curve[since:])
 
-    def latest_clip(self) -> dict[str, Any] | None:
+    def frame(self) -> dict[str, Any] | None:
+        """Latest live picture of every training robot (None before training starts)."""
         with self._lock:
-            return self._clip
+            return self._frame
 
     # -- training thread ------------------------------------------------------
-    def _snapshot(self, model, timestep: int) -> None:
-        from rl_agent.evaluate import PPOPolicy
-
-        if self._stop.is_set():
-            return  # a stop should not wait for one more test episode
-        env = make_env(load_scenario_config(self.scenario))
-        metrics, recorder = run_episode(env, PPOPolicy(model, deterministic=True), seed=SNAPSHOT_SEED, record=True)
-        m = metrics.to_dict() if hasattr(metrics, "to_dict") else asdict(metrics)
-        with self._lock:
-            self._snapshots.append(
-                {
-                    "index": len(self._snapshots),
-                    "timestep": int(timestep),
-                    "success": bool(m.get("success")),
-                    "steps": m.get("steps"),
-                    "reward": m.get("total_reward"),
-                    "collisions": m.get("collisions"),
-                    "replay": recorder.to_dict(),
-                }
-            )
-
     def _main(self) -> None:
         try:
             self._train()
@@ -225,29 +190,51 @@ class LiveTrainingRun:
         run = self
 
         class LiveCallback(BaseCallback):
-            def __init__(self) -> None:
-                super().__init__()
-                self.next_snapshot = run.snapshot_every
-                self.next_clip = 0
-                self.clip: EpisodeRecorder | None = None
-                self.clip_start = 0
+            """Follows every training robot; publishes a frame about 10 times a second."""
+
+            def _sims(self):
+                return [env.unwrapped.sim for env in self.training_env.envs]
 
             def _on_training_start(self) -> None:
-                run._snapshot(self.model, 0)
+                sims = self._sims()
+                self.paths = [[_pos(sim)] for sim in sims]
+                self.past = [deque(maxlen=PAST_TRAILS) for _ in sims]
+                self.episodes = [0 for _ in sims]
+                self.last_publish = 0.0
+                self._publish(0)
 
-            def _sim(self):
-                return self.training_env.envs[0].unwrapped.sim
-
-            def _end_clip(self) -> None:
-                if self.clip is not None and self.clip.frames:
-                    self.clip.summary = {"controller": CLIP_CONTROLLER, "from_timestep": self.clip_start}
-                    with run._lock:
-                        run._clip = {"timestep": self.clip_start, "replay": self.clip.to_dict()}
-                self.clip = None
+            def _publish(self, t: int) -> None:
+                robots = []
+                for i, sim in enumerate(self._sims()):
+                    robots.append(
+                        {
+                            "layout": sim.layout.to_dict(),
+                            "frame": sim.snapshot([]),
+                            "path": list(self.paths[i]),
+                            # oldest first; the page draws older ones fainter
+                            "past": [list(p) for p in self.past[i]],
+                            "episodes": self.episodes[i],
+                        }
+                    )
+                with run._lock:
+                    run._frame = {"timestep": int(t), "robots": robots}
+                self.last_publish = time.monotonic()
 
             def _on_step(self) -> bool:
                 t = self.num_timesteps
-                infos, dones, rewards = self.locals["infos"], self.locals["dones"], self.locals["rewards"]
+                infos, dones = self.locals["infos"], self.locals["dones"]
+                sims = self._sims()
+                for i, sim in enumerate(sims):
+                    if dones[i]:
+                        # The vec env has already reset this robot: its finished
+                        # path becomes history and a new path starts here.
+                        self.past[i].append(self.paths[i])
+                        self.paths[i] = [_pos(sim)]
+                        self.episodes[i] += 1
+                    else:
+                        p = _pos(sim)
+                        if p != self.paths[i][-1]:
+                            self.paths[i].append(p)
                 with run._lock:
                     run._done = t
                     for info in infos:
@@ -256,25 +243,8 @@ class LiveTrainingRun:
                             run._curve.append(
                                 {"index": len(run._curve), "timestep": t, "reward": float(ep["r"]), "length": int(ep["l"])}
                             )
-                # Exploration clip from training env 0. When env 0 finishes an
-                # episode the vec env has already reset it, so that frame is
-                # not captured: the clip ends on the last real state.
-                if self.clip is not None:
-                    if dones[0]:
-                        self._end_clip()
-                    else:
-                        self.clip.capture(self._sim(), events=infos[0].get("events", []), reward=rewards[0])
-                        if len(self.clip.frames) >= run.clip_frames:
-                            self._end_clip()
-                elif t >= self.next_clip and not dones[0]:
-                    sim = self._sim()
-                    self.clip = EpisodeRecorder.for_simulation(sim, CLIP_CONTROLLER, -1)
-                    self.clip.capture(sim, events=["clip start"])
-                    self.clip_start = t
-                    self.next_clip = t + run.clip_every
-                if t >= self.next_snapshot:
-                    run._snapshot(self.model, t)
-                    self.next_snapshot += run.snapshot_every
+                if time.monotonic() - self.last_publish >= FRAME_INTERVAL_S:
+                    self._publish(t)
                 return not run._stop.is_set()
 
         failed = False
@@ -296,11 +266,7 @@ class LiveTrainingRun:
     def _write_history(self) -> None:
         try:
             self.out_dir.mkdir(parents=True, exist_ok=True)
-            history = {
-                "status": self.status(),
-                "curve": self.curve(),
-                "snapshots": [{k: v for k, v in s.items() if k != "replay"} for s in self.snapshots()],
-            }
+            history = {"status": self.status(), "curve": self.curve()}
             (self.out_dir / "history.json").write_text(json.dumps(history, indent=1), encoding="utf-8")
         except OSError:
             pass

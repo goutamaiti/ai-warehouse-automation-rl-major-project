@@ -28,9 +28,8 @@ export async function liveAvailable() {
 
 export const liveFloors = () => call('/floors');
 export const liveStatus = () => call('/status');
-export const liveSnapshots = (since) => call(`/snapshots?since=${since}`);
 export const liveCurve = (since) => call(`/curve?since=${since}`);
-export const liveClip = () => call('/exploration/latest');
+export const liveFrame = () => call('/frame');
 
 export function startLive(scenario, timesteps) {
   return call('/start', {

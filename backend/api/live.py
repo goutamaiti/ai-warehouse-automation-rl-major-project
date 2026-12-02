@@ -76,16 +76,12 @@ def status() -> dict[str, Any]:
     return {"state": "idle"} if _current is None else _current.status()
 
 
-@router.get("/snapshots")
-def snapshots(since: int = 0) -> list[dict[str, Any]]:
-    return [] if _current is None else _current.snapshots(max(since, 0))
-
-
 @router.get("/curve")
 def curve(since: int = 0) -> list[dict[str, Any]]:
     return [] if _current is None else _current.curve(max(since, 0))
 
 
-@router.get("/exploration/latest")
-def exploration_latest() -> dict[str, Any] | None:
-    return None if _current is None else _current.latest_clip()
+@router.get("/frame")
+def frame() -> dict[str, Any] | None:
+    """Where every training robot is right now, with its current and recent paths."""
+    return None if _current is None else _current.frame()
