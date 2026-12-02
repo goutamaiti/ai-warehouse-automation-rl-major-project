@@ -125,3 +125,30 @@ python scripts/run_experiments.py --skip-training   # evaluate with existing mod
 ```
 
 Then rebuild the frontend (the `prebuild` hook re-copies the data).
+
+## Live training (local only)
+
+The **Train live** page starts real PPO training from the dashboard and shows it
+while it runs. It is off by default and is meant for the project computer only.
+
+```bash
+# PowerShell: $env:WAREHOUSE_LIVE_TRAINING = "1"; python -m uvicorn backend.main:app --port 8000
+WAREHOUSE_LIVE_TRAINING=1 python -m uvicorn backend.main:app --port 8000
+npm run dev --prefix frontend
+```
+
+Then open `http://localhost:5173/#/train`. The nav item appears only when this
+backend has live training switched on.
+
+- **Same settings as the paper.** Each floor uses the paper's PPO settings and
+  step budget. Changing the step count shows "differs from the paper's run".
+- **No `--reload`.** A backend restart ends the run, so start the server without
+  auto-reload. A run is lost on restart; runs over 600,000 steps take hours.
+- **Snapshots.** Every 5% of the run the current policy drives one deterministic
+  episode on seed 1000, the first of the paper's 30 test episodes. "Raw
+  exploration" shows short clips from the training itself, exploration included.
+- **Nothing committed changes.** A run writes only to `data/live/<run-id>/`
+  (git-ignored): the final model, Monitor logs and `history.json`.
+- **Not from the internet.** Start and stop refuse any request that came through
+  a proxy or tunnel (a `cf-connecting-ip`, `x-forwarded-for` or `forwarded`
+  header), and `scripts/publish_cloudflare.ps1` does not switch the flag on.
