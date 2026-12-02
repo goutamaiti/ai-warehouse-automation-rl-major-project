@@ -239,7 +239,7 @@ def test_failure_is_reported(tmp_path, monkeypatch):
 **Files:**
 - Modify: `docs/deployment.md`. Add a "Live training (local only)" section: how to start with the flag, a note that there is no `--reload`, and the tunnel refusal.
 - Modify: `.claude/launch.json`. Add a `backend-live` entry that runs uvicorn with `WAREHOUSE_LIVE_TRAINING=1` set through `env`, on port 8000.
-- Modify: `CHANGELOG.md`. Add a row, per the project's push rule.
+- Modify: `docs/CHANGELOG.md`. Add a row, per the project's push rule.
 
 - [ ] **Step 1:** Write the docs and the launch entry. Run `python -m pytest tests -q`; it must PASS.
 - [ ] **Step 2:** Commit: `docs: live training usage`.
