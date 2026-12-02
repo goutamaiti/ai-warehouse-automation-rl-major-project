@@ -3,8 +3,10 @@ import { useEffect, useState } from 'react';
 import EditorPage from './components/EditorPage';
 import FleetPage from './components/FleetPage';
 import HomePage from './components/HomePage';
+import LiveTrainingPage from './components/LiveTrainingPage';
 import ResearchPage from './components/ResearchPage';
 import { checkBackend } from './lib/api';
+import { liveAvailable } from './lib/live';
 import { BRAND, PAGES, parseHash } from './lib/site';
 
 const THEME_KEY = 'warehouse-rl-theme';
@@ -50,6 +52,7 @@ function Logo() {
 export default function App() {
   const [page, view] = useRoute();
   const [health, setHealth] = useState(null);
+  const [live, setLive] = useState(false);
   // Light stays the default; dark is one click for a projector that washes out.
   const [theme, setTheme] = useState(savedTheme);
 
@@ -65,6 +68,7 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     checkBackend().then((payload) => !cancelled && setHealth(payload));
+    liveAvailable().then((ok) => !cancelled && setLive(ok));
     return () => {
       cancelled = true;
     };
@@ -79,7 +83,7 @@ export default function App() {
             {BRAND}
           </a>
           <nav className="site-nav" aria-label="Main">
-            {PAGES.map((item) => (
+            {PAGES.filter((item) => !item.localOnly || live).map((item) => (
               <a
                 key={item.id}
                 href={item.href}
@@ -108,6 +112,7 @@ export default function App() {
           {page === 'test' && <EditorPage backendHealth={health} />}
           {page === 'watch' && <FleetPage />}
           {page === 'research' && <ResearchPage health={health} view={view} />}
+          {page === 'train' && (live ? <LiveTrainingPage /> : <p className="panel">Live training is only available on the project computer.</p>)}
         </div>
       )}
 
