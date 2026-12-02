@@ -236,7 +236,7 @@ export default function LiveTrainingPage() {
         <div className="live-badges">
           {floor && <span className="badge neutral">Paper&apos;s run: {floor.paper_timesteps.toLocaleString()} steps</span>}
           {differs && <span className="badge warn">differs from the paper&apos;s run</span>}
-          {steps > 600000 && <span className="badge warn">Takes hours; lost if the backend restarts</span>}
+          {steps > 600000 && <span className="badge warn">Long run; lost if the backend restarts</span>}
         </div>
         {error && <p className="error">{error}</p>}
       </section>
@@ -245,6 +245,8 @@ export default function LiveTrainingPage() {
         <p className="live-status" aria-live="polite">
           {(status.timesteps_done ?? 0).toLocaleString()}/{total.toLocaleString()} steps ·{' '}
           {fmtTime(status.elapsed_s ?? 0)} · {status.steps_per_s ?? 0} steps/s · <strong>{status.state}</strong>
+          {status.state === 'running' && status.steps_per_s > 0 &&
+            ` · about ${fmtTime((status.timesteps_total - status.timesteps_done) / status.steps_per_s)} left at the current speed`}
           {status.differs_from_paper && ' · differs from the paper’s run'}
           {status.error && <span className="error"> · {status.error}</span>}
         </p>

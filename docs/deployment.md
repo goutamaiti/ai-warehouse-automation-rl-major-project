@@ -144,7 +144,9 @@ backend has live training switched on.
 - **Same settings as the paper.** Each floor uses the paper's PPO settings and
   step budget. Changing the step count shows "differs from the paper's run".
 - **No `--reload`.** A backend restart ends the run, so start the server without
-  auto-reload. A run is lost on restart; runs over 600,000 steps take hours.
+  auto-reload. A run is lost on restart. Runs over 600,000 steps are marked as long; on this computer
+  training runs at roughly 2,000–4,000 steps a second, so 2,000,000 steps takes about 10–20 minutes,
+  and the status line shows the time left at the current speed.
 - **Snapshots.** Every 5% of the run the current policy drives one deterministic
   episode on seed 1000, the first of the paper's 30 test episodes. "Raw
   exploration" shows short clips from the training itself, exploration included.
