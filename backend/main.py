@@ -50,6 +50,12 @@ def create_app() -> FastAPI:
     # The live fleet sits on its own router: those routes drive an
     # interactive floor, not the measured pipeline the others serve.
     app.include_router(fleet_router)
+    # Live training is local only and off unless explicitly switched on; the
+    # router itself also refuses start/stop requests that came through a tunnel.
+    if os.getenv("WAREHOUSE_LIVE_TRAINING") == "1":
+        from backend.api.live import router as live_router
+
+        app.include_router(live_router)
 
     @app.get("/")
     def index() -> dict[str, str]:
