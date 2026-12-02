@@ -155,6 +155,8 @@ class LiveTrainingRun:
     def _snapshot(self, model, timestep: int) -> None:
         from rl_agent.evaluate import PPOPolicy
 
+        if self._stop.is_set():
+            return  # a stop should not wait for one more test episode
         env = make_env(load_scenario_config(self.scenario))
         metrics, recorder = run_episode(env, PPOPolicy(model, deterministic=True), seed=SNAPSHOT_SEED, record=True)
         m = metrics.to_dict() if hasattr(metrics, "to_dict") else asdict(metrics)
@@ -275,11 +277,21 @@ class LiveTrainingRun:
                     self.next_snapshot += run.snapshot_every
                 return not run._stop.is_set()
 
+        failed = False
         try:
             model.learn(total_timesteps=cfg.total_timesteps, callback=LiveCallback())
+        except BaseException:
+            failed = True
+            raise
         finally:
-            model.save(str(self.out_dir / "model.zip"))
-            train_env.close()
+            # A failure while saving must not hide the error that ended training.
+            try:
+                model.save(str(self.out_dir / "model.zip"))
+            except Exception:
+                if not failed:
+                    raise
+            finally:
+                train_env.close()
 
     def _write_history(self) -> None:
         try:

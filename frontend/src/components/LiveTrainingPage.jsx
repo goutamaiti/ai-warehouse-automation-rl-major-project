@@ -12,8 +12,13 @@ import {
   stopLive,
 } from '../lib/live';
 
-const CAPTION =
-  "Training is running on this computer right now. Every few thousand steps we take the robot's current brain and give it the same test task, so you can see it improve. Nothing here is recorded in advance.";
+const HOW =
+  "Every few thousand steps we take the robot's current brain and give it the same test task, so you can see it improve. Nothing here is recorded in advance.";
+function caption(state) {
+  if (state === 'running') return `Training is running on this computer right now. ${HOW}`;
+  if (state === 'idle') return `Press Start and a robot will learn on this computer while you watch. ${HOW}`;
+  return `This run trained on this computer and has ${state}. ${HOW}`;
+}
 const ROLLING = 20;
 
 function fmtTime(s) {
@@ -90,9 +95,13 @@ export default function LiveTrainingPage() {
   }, []);
 
   const floor = floors.find((f) => f.scenario === scenario);
+  // While a run exists, the form shows that run's floor and steps, so the badges describe it.
   useEffect(() => {
-    if (floor) setSteps(floor.paper_timesteps);
-  }, [floor]);
+    if (status.scenario) {
+      setScenario(status.scenario);
+      setSteps(status.timesteps_total);
+    }
+  }, [status.run_id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Poll once a second while a run exists; after it ends, one final fetch.
   useEffect(() => {
@@ -104,6 +113,9 @@ export default function LiveTrainingPage() {
         if (stop) return;
         if (st.run_id && st.run_id !== runId.current) {
           runId.current = st.run_id;
+          // A new run: fetch its history from the start, not from the old run's length.
+          snapsLen.current = 0;
+          curveLen.current = 0;
           setSnaps([]);
           setCurve([]);
           setClip(null);
@@ -186,11 +198,15 @@ export default function LiveTrainingPage() {
     <div className="live-page">
       <section className="panel">
         <h1>Train live</h1>
-        <p className="live-caption">{CAPTION}</p>
+        <p className="live-caption">{caption(status.state)}</p>
         <div className="live-controls">
           <label>
             Floor
-            <select value={scenario} onChange={(e) => setScenario(e.target.value)} disabled={running}>
+            <select value={scenario} onChange={(e) => {
+                const next = floors.find((f) => f.scenario === e.target.value);
+                setScenario(e.target.value);
+                if (next) setSteps(next.paper_timesteps);
+              }} disabled={running}>
               {floors.map((f) => (
                 <option key={f.scenario} value={f.scenario}>
                   {f.label}

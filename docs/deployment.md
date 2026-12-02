@@ -132,7 +132,8 @@ The **Train live** page starts real PPO training from the dashboard and shows it
 while it runs. It is off by default and is meant for the project computer only.
 
 ```bash
-# PowerShell: $env:WAREHOUSE_LIVE_TRAINING = "1"; python -m uvicorn backend.main:app --port 8000
+# PowerShell (one command, so the flag does not stay set in the window):
+# cmd /c "set WAREHOUSE_LIVE_TRAINING=1&& python -m uvicorn backend.main:app --port 8000"
 WAREHOUSE_LIVE_TRAINING=1 python -m uvicorn backend.main:app --port 8000
 npm run dev --prefix frontend
 ```
@@ -149,6 +150,6 @@ backend has live training switched on.
   exploration" shows short clips from the training itself, exploration included.
 - **Nothing committed changes.** A run writes only to `data/live/<run-id>/`
   (git-ignored): the final model, Monitor logs and `history.json`.
-- **Not from the internet.** Start and stop refuse any request that came through
+- **Not from the internet.** Every live route refuses any request that came through
   a proxy or tunnel (a `cf-connecting-ip`, `x-forwarded-for` or `forwarded`
   header), and `scripts/publish_cloudflare.ps1` does not switch the flag on.

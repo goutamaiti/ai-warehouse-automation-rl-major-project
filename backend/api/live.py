@@ -11,13 +11,12 @@ from __future__ import annotations
 import threading
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from backend.services.live_training import LiveTrainingRun, live_floors
 from backend.services.simulation_service import InvalidInputError, ServiceError
 
-router = APIRouter(prefix="/api/live", tags=["live training"])
 
 FORWARDING_HEADERS = ("cf-connecting-ip", "x-forwarded-for", "forwarded")
 
@@ -37,15 +36,19 @@ def _local_only(request: Request) -> None:
         raise HTTPException(status_code=403, detail="live training can only be controlled on this computer")
 
 
+# Every route, reads included, is local only: through the tunnel the page
+# should not even appear, let alone expose a run's data.
+router = APIRouter(prefix="/api/live", tags=["live training"], dependencies=[Depends(_local_only)])
+
+
 @router.get("/floors")
 def floors() -> list[dict[str, Any]]:
     return live_floors()
 
 
 @router.post("/start")
-def start(body: StartRequest, request: Request) -> dict[str, Any]:
+def start(body: StartRequest) -> dict[str, Any]:
     global _current
-    _local_only(request)
     with _start_lock:
         if _current is not None and _current.status()["state"] == "running":
             raise HTTPException(status_code=409, detail="a training run is already running")
@@ -61,8 +64,7 @@ def start(body: StartRequest, request: Request) -> dict[str, Any]:
 
 
 @router.post("/stop")
-def stop(request: Request) -> dict[str, Any]:
-    _local_only(request)
+def stop() -> dict[str, Any]:
     if _current is None:
         return {"state": "idle"}
     _current.stop()

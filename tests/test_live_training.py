@@ -102,3 +102,28 @@ def test_failure_is_reported(tmp_path, monkeypatch):
     run.join(60)
     assert run.status()["state"] == "failed"
     assert "env broke" in run.status()["error"]
+
+
+def test_no_snapshot_after_stop(tmp_path):
+    run = LiveTrainingRun("default", 4_096, live_dir=tmp_path)
+    run.stop()
+    run._snapshot(None, 5)  # would crash on a None model if it ran
+    assert run.snapshots() == []
+
+
+def test_failure_message_keeps_original_cause(tmp_path, monkeypatch):
+    from stable_baselines3 import PPO
+
+    def learn(*_a, **_k):
+        raise RuntimeError("learn broke")
+
+    def save(*_a, **_k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(PPO, "learn", learn)
+    monkeypatch.setattr(PPO, "save", save)
+    run = LiveTrainingRun("default", 4_096, live_dir=tmp_path)
+    run.start()
+    run.join(120)
+    assert run.status()["state"] == "failed"
+    assert "learn broke" in run.status()["error"]

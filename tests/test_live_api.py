@@ -83,3 +83,8 @@ def test_stop_via_api(client):
     client.post("/api/live/start", json={"scenario": "default", "timesteps": 300_000})
     assert client.post("/api/live/stop").status_code == 200
     assert wait_state(client, {"stopped"}, 120)["state"] == "stopped"
+
+
+@pytest.mark.parametrize("path", ["/status", "/floors", "/snapshots", "/curve", "/exploration/latest"])
+def test_reads_refused_through_tunnel(client, path):
+    assert client.get("/api/live" + path, headers={"cf-connecting-ip": "1.2.3.4"}).status_code == 403
