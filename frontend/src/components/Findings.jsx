@@ -35,8 +35,9 @@ export default function Findings({ results }) {
         <h3>Quiet floors: a tie</h3>
         <p className="finding-score num">{ties} of {QUIET_FLOORS.length}</p>
         <p>
-          floors ended in an exact tie. The trained AI drove routes as short as the route planner,
-          while seeing only the 5×5 cells around it.
+          floors ended in an exact tie. The trained AI drove routes as short as the route planner
+          without ever being given a route: it sees the 5×5 cells around it and how far away its
+          target is.
         </p>
       </article>
       <article>

@@ -1,6 +1,7 @@
 # Project status - phase by phase
 
-Checked against the project memo's 10-week plan on 2026-10-30. `[x]` means built
+Checked against the project memo's 10-week plan on 2026-10-30; test count,
+report and live-training items brought up to date on 2026-12-15. `[x]` means built
 and verified; `[ ]` means not done, with the reason. Numbers come from
 `data/results/`, `data/seeds/`, `data/training/` or the verify scripts.
 
@@ -65,7 +66,7 @@ and verified; `[ ]` means not done, with the reason. Numbers come from
 
 ## Week 9 - Integration and testing
 - [x] FastAPI backend (16 endpoints), hostile-input hardened (fuzzed: no 5xx, no traceback leaks, no path traversal)
-- [x] 391 automated tests, including a 50-test frozen-contract tripwire
+- [x] 414 automated tests, including a 50-test frozen-contract tripwire (re-counted 2026-12-15)
 - [x] `run_test_cases.py` - 27 demo test cases (functional, input validation, error handling), expected vs actual, against the live API: 27/27 (`docs/test-cases.md`)
 - [x] `verify_live_floor.py` - 8 scenarios, 112/112 products, nearest robot, correct cells
 - [x] `verify_single_robot.py` - every scenario x controller, same PPO models as published, 540/540 episodes
@@ -79,8 +80,9 @@ and verified; `[ ]` means not done, with the reason. Numbers come from
 - [x] Final-demo deck, 6 slides per the coordinator's guideline, with real portal screenshots; checklist in `docs/final-demo.md`
 - [x] One-command demo launcher with port checks and `-Verify` (`start_demo.ps1`)
 - [x] Viva question bank with measured answers (`docs/demo-script.md`)
-- [ ] Final project report - not written yet
-- [ ] Architecture diagrams as images for the report - only in slides and text
+- [x] Final project report - written in the department template (kept outside the repository, under `Project_Report/ECE_format/`); guide's designation still to be filled in
+- [x] Architecture diagrams as images for the report - system architecture, experiment data flow, use case and Live-floor sequence diagrams are figures in the report
+- [x] Final-exam demo plan and slide outline for the external examiners (`docs/final-exam-demo.md`)
 
 ## Extensions beyond the plan
 - [x] Multi-robot fleet (classical): shared queue, nearest-robot dispatch by path distance, charger zones and waiting points, deadlock detection, yielding, battery hysteresis

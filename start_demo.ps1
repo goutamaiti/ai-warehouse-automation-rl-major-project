@@ -100,6 +100,6 @@ Write-Host "  Portal : $uiOrigin" -ForegroundColor White
 Write-Host "  API    : http://127.0.0.1:$apiPort/docs" -ForegroundColor White
 Write-Host ""
 Write-Host "  The badge at the top right must read 'Backend connected'." -ForegroundColor Yellow
-Write-Host "  Demo script: docs/demo-script.md" -ForegroundColor DarkGray
+Write-Host "  Demo script: docs/final-exam-demo.md" -ForegroundColor DarkGray
 Write-Host "  To stop:  Stop-Process -Id $($api.Id),$($ui.Id)" -ForegroundColor DarkGray
 Write-Host ""

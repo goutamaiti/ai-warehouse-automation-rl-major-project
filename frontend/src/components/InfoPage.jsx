@@ -71,7 +71,8 @@ const TAKEAWAYS = {
   simple_static: (by) =>
     `All three controllers are identical to the last digit - ${fmt(by.ppo?.steps)} steps at a path
      efficiency of ${fmt(by.ppo?.path_efficiency)}. On a static floor A* is provably optimal, so
-     this is the ceiling: it can be matched, never beaten. PPO matches it seeing only a 5x5 patch.`,
+     this is the ceiling: it can be matched, never beaten. PPO matches it without being given a
+     route, from a 5x5 patch and a few numbers about its target and battery.`,
   default: (by) =>
     `The same exact tie over a longer route - ${fmt(by.ppo?.steps)} steps for every controller.
      Scaling the floor up does not open a gap, which is the point: the learned policy is not

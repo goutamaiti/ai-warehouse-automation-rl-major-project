@@ -24,15 +24,18 @@ in Python plus a React dashboard.
 | PPO training pipeline (Stable-Baselines3) | Implemented, **run** - six policies trained and committed |
 | Evaluation, metrics, reports | Implemented - 6 scenarios x 3 controllers x 30 paired episodes in `data/results/` |
 | Battery-aware RL | **Works after a reward fix** - PPO 0/30 on `battery_constrained` (original reward) -> **27/30** on `battery_tuned` (corrected reward, 2M steps); across 3 training seeds 27, 26 and 19 of 30 (vs 0, 0 and 6 before the fix), **82 of 90 keeping the best checkpoint**; still below A*'s 30/30 |
-| Multi-robot fleet (Live floor) | Implemented with **classical** control - shared task queue with normal/urgent priority (urgent served 3.4x faster under load), nearest-robot dispatch, charger zones, deadlock detection and a stuck-robot warning, 46x30 one-way robotic-fulfilment floor with its own battery rules (90 of 90 held-out runs delivered everything, no robot flat). No learned policy drives it. |
+| Multi-robot fleet (Live floor) | Implemented with **classical** control - shared task queue with normal/urgent priority (urgent served 3.4x faster under load), nearest-robot dispatch, charger zones, deadlock detection and a stuck-robot warning, 46x30 one-way robotic-fulfilment floor with its own battery rules (90 of 90 held-out runs delivered everything, no robot flat). Classical by default; the two learned drivers are the PPO and multi-agent RL rows below. |
 | FastAPI backend | Implemented, tested, accepts a user-drawn custom layout |
-| React website, FloorCheck (Home / Test a plan / Watch it run / The research) | Implemented, replays real recordings, live per-step reward breakdown |
+| React website, FloorCheck (Home / Test a plan / Watch it run / The research, plus Train live locally) | Implemented, replays real recordings, live per-step reward breakdown |
 | Trained PPO on the Live floor, 21x15 floor | Implemented as a hybrid: single-robot policy on task legs, classical dispatch and charging trips. Not multi-agent RL. Finished 6-9 of 10 runs against A*'s 10 of 10 |
 | Multi-agent RL (IPPO, MAPPO) on the Live floor | **Implemented and measured** - one policy shared by every robot, learned movement with classical goals and map arrows. 40 of 40 runs at 5 and 8 robots (median seed) on unseen seeds. A short written rule matched it at 5 robots, so the claim is limited; see [docs/experiments.md](docs/experiments.md) |
 | Multiple training seeds | **Run** - every PPO policy trained with 3 seeds; see [Across training seeds](#across-training-seeds) |
 | Reward-weight ablation study | **Run** - 5 terms x 3 seeds; progress shaping and the collision penalty matter, energy/step/waiting showed no measurable effect; see [Reward-weight ablation](#reward-weight-ablation) |
+| DQN, a second learning algorithm | **Run** on `default` with PPO's observation, reward and 300k-step budget: 30/30 on training seeds 0, 1 and 2 (`data/dqn/`), so the task is not tuned to PPO |
+| Dijkstra, a third classical planner | **Run** on all six scenarios: identical routes to BFS on all 180 episodes; A* searches 2.8-4.0x fewer cells for the same route (`data/dijkstra/`) |
+| Train live page | Implemented, local only - starts real PPO training from the browser and shows the learning robots and the reward curve while it runs; writes only to the git-ignored `data/live/`. See [docs/deployment.md](docs/deployment.md#live-training-local-only) |
 
-Tests: `391 passed`, including a 50-test frozen-contract tripwire that pins the
+Tests: `414 passed`, including a 50-test frozen-contract tripwire that pins the
 exact single-robot behaviour every result was measured with. Two one-command
 checks prove the demo end to end (`scripts/verify_live_floor.py`,
 `scripts/verify_single_robot.py`; see [Testing](#testing)). Every number in this
@@ -57,8 +60,10 @@ are averaged over successful episodes only.
 | `complex_static` (31x21) | PPO / A* / BFS | 30/30 each | 44.37 ± 3.18 | 1.00 | 0.00 |
 
 On all three static floors the three controllers are identical to the last
-digit. PPO drives a shortest path on every episode using only a 5x5 local view
-while A* sees the whole map. On a static grid A* is provably optimal, so this
+digit. PPO drives a shortest path on every episode without ever being given a route:
+it sees a 5x5 patch around it plus a few numbers about its target, battery
+and nearest charger (the 37-value observation, including the distance to the
+target around the shelves), while A* searches the whole map. On a static grid A* is provably optimal, so this
 is the ceiling: it can be matched, never beaten.
 
 ### Moving traffic (`dynamic_obstacles`) - a real trade-off appears
@@ -202,12 +207,14 @@ For live runs, PPO in the browser and the Live floor, also start the backend:
 uvicorn backend.main:app --reload
 ```
 
-The dashboard has four tabs:
+The website (working name FloorCheck) has these pages:
 
-- **Dashboard** - replays the recorded episodes and the measured comparison; this is where every reported number lives, with a per-step reward breakdown (every term the reward function can pay or charge, and which ones fired on the current step).
-- **Live floor** - a warehouse that keeps running with several robots on a shared queue. Add a product's pickup and drop-off cell - as normal or urgent - and the nearest idle robot (by path distance through the aisles) takes it on the next tick. Robots charge, park at zone waiting points and are checked for deadlock. A queue table under the map lists every product with its pickup, station, robot and status, and ticks each one off when delivered. Runs on the 21x15 floor or a 46x30 robotic-fulfilment floor with one-way lanes; each floor has its own battery rules, because the 21x15 battery cannot cover the larger floor's trips. Driven by the classical controller; a demonstration, not a measured result.
-- **Editor** - paint a warehouse by hand, pick a ruleset and a controller, and run it. With the backend this runs the real Python simulation, including PPO; without one, A* and BFS run in an in-browser sandbox whose numbers are never part of the reported results.
-- **Info** - the MDP, the reward function walked step by step on a real recording, the algorithms, the reward-shaping bugs found and fixed, and the measured results read live from `data/results/`.
+- **Home** - what the project is for, in plain words, with a recorded fleet run and the battery comparison read from `data/fleet/`.
+- **The research -> Findings** (formerly *Dashboard*) - replays the recorded episodes and the measured comparison; this is where every reported number lives, with a per-step reward breakdown (every term the reward function can pay or charge, and which ones fired on the current step).
+- **The research -> How it was built** (formerly *Info*) - the MDP, the reward function walked step by step on a real recording, the algorithms, the reward-shaping bugs found and fixed, and the measured results read live from `data/results/`.
+- **Test a plan** (formerly *Editor*) - paint a warehouse by hand, pick a ruleset and a controller, and run it. With the backend this runs the real Python simulation, including PPO; without one, A* and BFS run in an in-browser sandbox whose numbers are never part of the reported results.
+- **Train live** - local only, shown when the backend runs with `WAREHOUSE_LIVE_TRAINING=1`: real PPO training started from the browser, with the learning robots and the reward curve on screen.
+- **Watch it run** (formerly *Live floor*) - a warehouse that keeps running with several robots on a shared queue. Add a product's pickup and drop-off cell - as normal or urgent - and the nearest idle robot (by path distance through the aisles) takes it on the next tick. Robots charge, park at zone waiting points and are checked for deadlock. A queue table under the map lists every product with its pickup, station, robot and status, and ticks each one off when delivered. Runs on the 21x15 floor or a 46x30 robotic-fulfilment floor with one-way lanes; each floor has its own battery rules, because the 21x15 battery cannot cover the larger floor's trips. Driven by the route planner (A*) by default; the multi-agent RL team and, on the 21x15 floor only, single-robot PPO can be picked instead. Order assignment and charging stay classical for every driver. A demonstration, not a measured result.
 
 ---
 
@@ -223,7 +230,7 @@ backend/        FastAPI service (scenarios, replays, live runs)
 frontend/       React + Vite dashboard (deployed to Vercel)
 configs/        scenario YAML files - one file fully defines an experiment
 data/           real experiment output: replays, results, training logs
-tests/          391 tests: simulator, env, planners, fleet, analytics, API, frozen contract
+tests/          414 tests: simulator, env, planners, fleet, analytics, API, frozen contract
 docs/           architecture, RL formulation, experiments, deployment
 scripts/        run_experiments.py (reproduce results), verify_*.py (pre-demo proof)
 ```
@@ -354,9 +361,10 @@ full map and every obstacle position, while PPO only ever sees its
 
 ## Roadmap
 
-Implemented: simulator, Gymnasium environment, A*/BFS baselines, PPO training
-and evaluation, the battery reward fix, metrics and reports, backend, dashboard,
-and a classically controlled multi-robot Live floor.
+Implemented: simulator, Gymnasium environment, A*/BFS/Dijkstra baselines, PPO
+training and evaluation, a DQN check, the battery reward fix, metrics and
+reports, backend, website, a multi-robot Live floor (classical by default, with
+PPO and multi-agent RL drivers), and the local Train live page.
 
 Known limitations, stated rather than hidden:
 

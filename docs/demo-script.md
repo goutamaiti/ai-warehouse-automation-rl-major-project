@@ -1,5 +1,11 @@
 # Demo 2 - run sheet
 
+> **For the final exam use `docs/final-exam-demo.md`.** This sheet is the Demo-2
+> record. Its click steps use the old page names, and the "Backend connected"
+> badge no longer exists. The panel questions below still apply, except that
+> "PPO sees a 5x5 patch" should be said as "PPO sees a 5x5 patch plus its
+> target, distance and battery, and is never given a route".
+
 > The website was renamed after this script was written. Live floor is now
 > **Watch it run**, Editor is **Test a plan**, and Dashboard and Info are the two
 > views of **The research**. A new script follows once the planner is decided.
