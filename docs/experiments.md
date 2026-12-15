@@ -103,9 +103,10 @@ exactly with the current code (`python scripts/verify_single_robot.py`).
 **On all three static floors PPO is exactly optimal on all 30 episodes.** The
 three rows are identical to the last digit because all three controllers drove
 a shortest path in every episode. This is the expected ceiling and answers the
-first research question: a policy trained from a 5x5 local view plus
-task/battery scalars reproduces full-information shortest-path planning on a
-static warehouse. It cannot do better, because A* is already optimal there.
+first research question: a policy that is never given a route, and sees a 5x5
+local view plus task/battery scalars (including the around-the-shelves distance
+to its target), reproduces full-information shortest-path planning on a static
+warehouse. It cannot do better, because A* is already optimal there.
 
 ### 4. `dynamic_obstacles` - where the approaches diverge
 
@@ -336,6 +337,41 @@ Evaluated with `python scripts/run_dijkstra_dqn_study.py dqn` on episodes
   traffic or battery scenarios, so nothing is claimed about it there. The DQN
   model files are not committed (`.gitignore`); each run's settings and library
   versions are in `data/dqn/run_metadata_s*.json`.
+
+## Floors the robot never saw
+
+Each static floor has a fixed layout and a small pool of tasks, so a policy
+could in principle have memorised its training floor. To test that, every
+static-floor policy (three training seeds each) drove all three static floors on
+episodes 1000-1029, with A* for reference. Run with
+`python scripts/run_unseen_floor_study.py`, after every seed-0 policy on its own
+floor and A* reproduced their committed figures (`data/unseen_floor/summary.json`).
+Success is out of 30; steps are averaged over successful episodes only.
+
+| Trained on | Tested on | Seed 0 | Seed 1 | Seed 2 | A* steps |
+|---|---|---|---|---|---|
+| `simple_static` 15x11 | `default` 21x15 | 18/30, 30.33 | 23/30, 28.83 | 6/30, 24.33 | 27.87 |
+| `simple_static` 15x11 | `complex_static` 31x21 | 8/30, 46.25 | 27/30, 45.85 | 4/30, 48.75 | 44.37 |
+| `default` 21x15 | `simple_static` 15x11 | 30/30, 19.60 | 30/30, 19.60 | 30/30, 19.60 | 19.60 |
+| `default` 21x15 | `complex_static` 31x21 | 30/30, 44.37 | 29/30, 49.31 | 30/30, 44.50 | 44.37 |
+| `complex_static` 31x21 | `simple_static` 15x11 | 30/30, 22.80 | 30/30, 32.00 | 30/30, 35.27 | 19.60 |
+| `complex_static` 31x21 | `default` 21x15 | 30/30, 31.47 | 30/30, 51.20 | 30/30, 27.87 | 27.87 |
+
+* **The policy trained on `default` did not memorise its floor.** On the two
+  floors it never saw it delivered 179 of 180 episodes across three seeds, and
+  seed 0 drove a shortest path in every one, including on the larger 31x21
+  floor.
+* **The policy trained on `complex_static` always delivers on smaller floors**
+  (180 of 180) but often by a longer route, up to 51.20 steps where A* needs
+  27.87.
+* **The policy trained on the small 15x11 floor does not transfer.** It
+  delivered 86 of 180 on the larger floors and varies widely by seed. Its step
+  averages cover only the episodes it finished, which are mostly the short ones,
+  so a figure below A*'s is not a shorter route.
+* Our reading, not a measured cause: the small floor offers too little variety
+  for a general skill to form; the 21x15 floor is enough. Only the static floors
+  were tested, all with the same style of shelving; nothing is claimed for moving
+  traffic, battery or other layouts.
 
 ## Multi-robot Live floor (demonstration, not a measured result)
 
@@ -573,7 +609,8 @@ runs at 5 robots), which is why the held-out seeds are reported.
 | Does RL handle battery constraints? | Not under the original reward (0/30: dying paid; 6 of 90 across three seeds). After correcting the depletion penalty and training for 2M steps, 27/30 - and 72 of 90 across three seeds (27, 26, 19). Keeping the best checkpoint raises it to 82 of 90 (30, 27, 25) and removes camping. Learnable, seed-dependent, and still below the planner's 30/30. |
 | Which reward terms matter? | Progress shaping (45 of 90 without it, against 90 of 90) and the collision penalty (2.3x more collisions without it). Energy, step and waiting terms had no measurable effect on `dynamic_obstacles`. |
 | Does the result depend on the algorithm? | No on `default`: DQN also reached 30/30 on three seeds, five of six models on a shortest path every episode. Dijkstra drove exactly BFS's routes on all 180 episodes. |
-| Is the comparison fair? | It is biased *against* RL: the planners get the full map and every obstacle position; PPO gets a 5x5 patch. |
+| Is the comparison fair? | The planners have the advantage: they get the full map and every obstacle position and replan every step. PPO is never given a route; it gets a 5x5 patch plus scalars, two of which (the shortest-path distances to its target and to the nearest charger) are worked out from the floor plan, ignoring moving obstacles. So PPO knows how far it has to go, but not which way around the shelves. |
+| Did PPO just memorise its training floor? | Not when trained on the 21x15 floor: 179 of 180 episodes delivered on the two floors it never saw, across three seeds. The policy trained on the small 15x11 floor does not transfer (86 of 180). See "Floors the robot never saw". |
 
 ## Threats to validity
 

@@ -2,9 +2,9 @@
 
 For the external examiners. Written 2026-12-15 after the guides found the
 earlier demos hard to follow. Every result quoted here comes from a file in
-`data/`, named next to it. The two things checked on 2026-12-15 and not yet
-saved in the repository (decision speed, and the unseen floor) are marked as
-such and are not to be shown as results.
+`data/`, named next to it. Decision speed was only checked quickly and not
+saved, so it is not to be shown as a result. The unseen-floor check is saved
+(`data/unseen_floor/`).
 
 ## Why the earlier demos were hard to follow
 
@@ -79,11 +79,12 @@ presents some RL, because examiners ask RL questions to everyone.
 | 10 | Conclusion | Conclusion and limits | Three answers in one line each. Limits, said plainly: software only, never compared with a real warehouse; battery PPO 82/90, not 90/90; robots learn moves, rules still assign orders and charging. | Srushti |
 | 11 | Work progress | Status | Built, tested, report written, everything in git. Future scope: obstacle-density sweep, learned dispatch and charging, real robots/ROS. | Srushti |
 
-Optional slide, **only after the unseen-floor check is committed with its
-script and output**: "It learned a skill, not a map". `ppo_default`, trained
-only on the 21x15 floor, solved the 31x21 floor it never saw: 30/30, 44.37
-steps, same as A*. The policy trained on the small 15x11 floor did not carry
-over (18/30 and 8/30). Until it is committed, do not show it.
+Optional slide: "It learned a skill, not a map". The policy trained only on
+the 21x15 floor delivered 179 of 180 episodes on the two floors it never saw,
+across three seeds; seed 0 matched A*'s 44.37 steps on the 31x21 floor. Say the
+other half too: the policy trained on the small 15x11 floor did not carry over
+(86 of 180). Source: `data/unseen_floor/summary.json`, run with
+`scripts/run_unseen_floor_study.py`.
 
 Rules for every slide: one message in the title, at most one table or picture,
 no more than three numbers in large type.
@@ -154,6 +155,7 @@ Longer answers are in `docs/demo-script.md`.
 | Where is the RL in FloorCheck? | The RL is the navigation research (answers 1-3). FloorCheck is the same simulator used as a planning tool; its fleet runs A* by default. |
 | Why use RL if A* is optimal? | On a fixed, fully known map you would not. The question was whether a robot that is never given a route can learn to drive as well, and where it breaks. It matches A* on fixed floors; where it fails (battery, bumps) is a finding, not hidden. |
 | Doesn't the distance in the observation give the map away? | Partly, and we say so. It is one number per step, the distance to the target around the shelves, computed from the floor plan. It tells the robot how far, not which way round, and moving obstacles are not in it. Without the progress reward built on it, only 45 of 90 runs succeed. |
+| Didn't it just memorise the map? | Not when trained on the 21x15 floor: on the two floors it never saw it delivered 179 of 180 episodes across three seeds, and seed 0 matched A* on the larger 31x21 floor. Trained on the small 15x11 floor it did not carry over (86 of 180), so the training floor needs enough variety (`data/unseen_floor/`). |
 | What is PPO? | An actor-critic method. The actor picks moves, the critic estimates how good a state is. The advantage says how much better an action was than expected. Updates are clipped so the policy changes only a little each time, which keeps training stable. |
 | What is reward shaping? | Extra reward for getting closer to the target, from a potential function (Ng et al., 1999), so the robot gets feedback before it reaches the goal. Without it only 45 of 90 runs succeed. |
 | Why did the battery fail first? | The -10 penalty for running flat was cheaper than the pickup and progress reward banked first, so dying scored +33 on average. The policy was right for that reward; the reward was wrong. |

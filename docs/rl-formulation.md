@@ -17,9 +17,13 @@ explains *why* each design choice was made.
 | Discount | gamma = 0.99 during PPO training |
 
 The problem is *partially observable*: the agent sees a 5x5 patch around itself
-plus a handful of task/battery scalars, not the whole map. This is deliberate -
-it is the assumption a real robot with local sensing would work under, and it
-is what makes the comparison against a full-information A* planner meaningful.
+plus a handful of task/battery scalars, not the whole map. Two of those scalars,
+the shortest-path distances to the target and to the nearest charger (indices 6
+and 11), are worked out from the floor plan, so the agent knows how far it has
+to go but is never given a route, and moving obstacles are not part of that
+distance. This is deliberate - it is close to a real robot that has a floor plan
+and local sensing, and it keeps the comparison against a full-information A*
+planner meaningful.
 
 ## Observation vector (37 values)
 

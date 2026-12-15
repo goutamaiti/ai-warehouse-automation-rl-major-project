@@ -52,6 +52,7 @@ and verified; `[ ]` means not done, with the reason. Numbers come from
 - [x] Three training seeds per policy (`data/seeds/summary.md`)
 - [x] All 540 published episodes reproduce exactly with the current code
 - [x] Reward-weight ablation: 5 terms x 3 seeds on `dynamic_obstacles` - progress shaping (45/90 without it) and collision penalty (2.3x collisions without it) matter; energy/step/waiting no measurable effect (`data/ablation/`)
+- [x] Unseen-floor check: trained on 21x15, 179 of 180 delivered on the two floors it never saw; trained on 15x11, 86 of 180 (`data/unseen_floor/`)
 - [x] Dijkstra baseline: identical routes to BFS on all 180 episodes; A* searches 2.8-4.0x fewer cells (`data/dijkstra/`)
 
 ## Week 8 - Dashboard

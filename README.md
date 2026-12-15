@@ -32,6 +32,7 @@ in Python plus a React dashboard.
 | Multiple training seeds | **Run** - every PPO policy trained with 3 seeds; see [Across training seeds](#across-training-seeds) |
 | Reward-weight ablation study | **Run** - 5 terms x 3 seeds; progress shaping and the collision penalty matter, energy/step/waiting showed no measurable effect; see [Reward-weight ablation](#reward-weight-ablation) |
 | DQN, a second learning algorithm | **Run** on `default` with PPO's observation, reward and 300k-step budget: 30/30 on training seeds 0, 1 and 2 (`data/dqn/`), so the task is not tuned to PPO |
+| Floors the robot never saw | **Run** on the three static floors, three seeds each: trained on 21x15, 179 of 180 delivered on the two unseen floors; trained on the small 15x11 floor, only 86 of 180 (`data/unseen_floor/`) |
 | Dijkstra, a third classical planner | **Run** on all six scenarios: identical routes to BFS on all 180 episodes; A* searches 2.8-4.0x fewer cells for the same route (`data/dijkstra/`) |
 | Train live page | Implemented, local only - starts real PPO training from the browser and shows the learning robots and the reward curve while it runs; writes only to the git-ignored `data/live/`. See [docs/deployment.md](docs/deployment.md#live-training-local-only) |
 
@@ -227,7 +228,7 @@ rl_agent/       PPO config, training, evaluation
 baselines/      A*, BFS and the battery-aware classical controller
 analytics/      episode runner, metrics, report generation
 backend/        FastAPI service (scenarios, replays, live runs)
-frontend/       React + Vite dashboard (deployed to Vercel)
+frontend/       React + Vite dashboard (static site, served by Cloudflare)
 configs/        scenario YAML files - one file fully defines an experiment
 data/           real experiment output: replays, results, training logs
 tests/          414 tests: simulator, env, planners, fleet, analytics, API, frozen contract
@@ -306,6 +307,10 @@ pytest                    # whole suite
 pytest tests/test_env.py  # one file
 ```
 
+GitHub CI installs a light set of packages without torch, so it runs 356 of
+the tests and skips the 58 that need torch or stable-baselines3 (the trained
+fleet policy, multi-agent RL and Train live). Run the whole suite locally.
+
 Before a demo, two scripts prove the system end to end without writing
 anything:
 
@@ -333,9 +338,11 @@ fleet (dispatch, zones, deadlock, one-way floor) and the HTTP API.
 
 ## Deployment
 
-The dashboard is a static Vite build and deploys to Vercel from the repository
-root (`vercel.json` handles the build). The FastAPI backend is optional and is
-only needed for live runs from the browser. Details, including the
+The dashboard is a static Vite build. The public site is served by Cloudflare
+(`wrangler.jsonc`, published with `scripts/publish_cloudflare.ps1`); a
+`vercel.json` is also kept, so it can be deployed to Vercel from the repository
+root instead. The FastAPI backend is optional and is only needed for live runs
+from the browser. Details, including the
 `VITE_API_BASE` and `ALLOWED_ORIGINS` settings, are in
 [docs/deployment.md](docs/deployment.md).
 
