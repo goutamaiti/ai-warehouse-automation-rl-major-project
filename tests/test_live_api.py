@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import time
 
 import pytest
@@ -10,6 +11,11 @@ from fastapi.testclient import TestClient
 from backend.api import live as live_api
 from backend.main import create_app
 from backend.services.live_training import LiveTrainingRun
+
+# Starting a real run needs stable-baselines3, which GitHub CI does not install
+# (see .github/workflows/ci.yml); these run locally with the full requirements.
+needs_sb3 = pytest.mark.skipif(importlib.util.find_spec("stable_baselines3") is None,
+                               reason="stable-baselines3 not installed")
 
 
 @pytest.fixture
@@ -49,6 +55,7 @@ def test_idle_before_any_run(client):
     assert floors[0]["scenario"] == "default"
 
 
+@needs_sb3
 def test_second_start_conflicts(client):
     assert client.post("/api/live/start", json={"scenario": "default", "timesteps": 300_000}).status_code == 200
     assert client.post("/api/live/start", json={"scenario": "default"}).status_code == 409
@@ -68,6 +75,7 @@ def test_tunnel_requests_refused(client, header):
     assert client.get("/api/live/status").json() == {"state": "idle"}
 
 
+@needs_sb3
 def test_history_survives_finish(client):
     assert client.post("/api/live/start", json={"scenario": "default", "timesteps": 8_192}).status_code == 200
     st = wait_state(client, {"finished"})
@@ -77,6 +85,7 @@ def test_history_survives_finish(client):
     assert client.get("/api/live/curve").json()
 
 
+@needs_sb3
 def test_stop_via_api(client):
     client.post("/api/live/start", json={"scenario": "default", "timesteps": 300_000})
     assert client.post("/api/live/stop").status_code == 200

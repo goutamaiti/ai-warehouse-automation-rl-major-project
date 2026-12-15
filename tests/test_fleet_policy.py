@@ -12,6 +12,11 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+
+# GitHub CI installs a light set of packages without torch (see ci.yml); these
+# tests run locally, where the full requirements.txt is installed.
+pytest.importorskip("torch")
+
 from fastapi.testclient import TestClient
 
 from backend.main import app

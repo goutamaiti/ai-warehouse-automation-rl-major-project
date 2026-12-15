@@ -2,11 +2,18 @@
 
 from __future__ import annotations
 
+import importlib.util
+
 import pytest
 
 from backend.services.live_training import build_live_config, live_floors
 from backend.services.simulation_service import InvalidInputError, ServiceError
 from scripts.run_experiments import TRAINED_SCENARIOS
+
+# Starting a real run needs stable-baselines3, which GitHub CI does not install
+# (see .github/workflows/ci.yml); these run locally with the full requirements.
+needs_sb3 = pytest.mark.skipif(importlib.util.find_spec("stable_baselines3") is None,
+                               reason="stable-baselines3 not installed")
 
 
 def test_floors_are_the_paper_floors():
@@ -57,6 +64,7 @@ def wait_until(check, timeout):
     return False
 
 
+@needs_sb3
 def test_tiny_run_streams_every_training_robot(tmp_path):
     run = LiveTrainingRun("default", 8_192, live_dir=tmp_path)
     run.start()
@@ -77,6 +85,7 @@ def test_tiny_run_streams_every_training_robot(tmp_path):
     assert (tmp_path / st["run_id"] / "history.json").exists()
 
 
+@needs_sb3
 def test_paths_move_one_cell_at_a_time(tmp_path):
     run = LiveTrainingRun("default", 4_096, live_dir=tmp_path)
     run.start()
@@ -96,6 +105,7 @@ def test_committed_artifacts_untouched(tmp_path):
     assert {p: p.read_bytes() for p in models.glob("*.zip")} == before
 
 
+@needs_sb3
 def test_stop_ends_run(tmp_path):
     run = LiveTrainingRun("default", 300_000, live_dir=tmp_path)
     run.start()
@@ -105,6 +115,7 @@ def test_stop_ends_run(tmp_path):
     assert run.status()["state"] == "stopped"
 
 
+@needs_sb3
 def test_failure_is_reported(tmp_path, monkeypatch):
     def boom(*_a, **_k):
         raise RuntimeError("env broke")
@@ -117,6 +128,7 @@ def test_failure_is_reported(tmp_path, monkeypatch):
     assert "env broke" in run.status()["error"]
 
 
+@needs_sb3
 def test_failure_message_keeps_original_cause(tmp_path, monkeypatch):
     from stable_baselines3 import PPO
 
