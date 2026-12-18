@@ -1,0 +1,500 @@
+{
+ "simple_static": {
+  "ppo": {
+   "success": "30/30",
+   "steps": [
+    19.6,
+    1.8358
+   ],
+   "path_efficiency": [
+    1.0,
+    0.0
+   ],
+   "collisions": [
+    0.0,
+    0.0
+   ],
+   "energy": [
+    9.8,
+    0.9179
+   ],
+   "charging": [
+    0.0,
+    0.0
+   ],
+   "reward": [
+    42.424,
+    1.7256
+   ]
+  },
+  "astar": {
+   "success": "30/30",
+   "steps": [
+    19.6,
+    1.8358
+   ],
+   "path_efficiency": [
+    1.0,
+    0.0
+   ],
+   "collisions": [
+    0.0,
+    0.0
+   ],
+   "energy": [
+    9.8,
+    0.9179
+   ],
+   "charging": [
+    0.0,
+    0.0
+   ],
+   "reward": [
+    42.424,
+    1.7256
+   ]
+  },
+  "bfs": {
+   "success": "30/30",
+   "steps": [
+    19.6,
+    1.8358
+   ],
+   "path_efficiency": [
+    1.0,
+    0.0
+   ],
+   "collisions": [
+    0.0,
+    0.0
+   ],
+   "energy": [
+    9.8,
+    0.9179
+   ],
+   "charging": [
+    0.0,
+    0.0
+   ],
+   "reward": [
+    42.424,
+    1.7256
+   ]
+  }
+ },
+ "default": {
+  "ppo": {
+   "success": "30/30",
+   "steps": [
+    27.8667,
+    2.4265
+   ],
+   "path_efficiency": [
+    1.0,
+    0.0
+   ],
+   "collisions": [
+    0.0,
+    0.0
+   ],
+   "energy": [
+    13.9333,
+    1.2133
+   ],
+   "charging": [
+    0.0,
+    0.0
+   ],
+   "reward": [
+    50.1947,
+    2.2809
+   ]
+  },
+  "astar": {
+   "success": "30/30",
+   "steps": [
+    27.8667,
+    2.4265
+   ],
+   "path_efficiency": [
+    1.0,
+    0.0
+   ],
+   "collisions": [
+    0.0,
+    0.0
+   ],
+   "energy": [
+    13.9333,
+    1.2133
+   ],
+   "charging": [
+    0.0,
+    0.0
+   ],
+   "reward": [
+    50.1947,
+    2.2809
+   ]
+  },
+  "bfs": {
+   "success": "30/30",
+   "steps": [
+    27.8667,
+    2.4265
+   ],
+   "path_efficiency": [
+    1.0,
+    0.0
+   ],
+   "collisions": [
+    0.0,
+    0.0
+   ],
+   "energy": [
+    13.9333,
+    1.2133
+   ],
+   "charging": [
+    0.0,
+    0.0
+   ],
+   "reward": [
+    50.1947,
+    2.2809
+   ]
+  }
+ },
+ "complex_static": {
+  "ppo": {
+   "success": "30/30",
+   "steps": [
+    44.3667,
+    3.1778
+   ],
+   "path_efficiency": [
+    1.0,
+    0.0
+   ],
+   "collisions": [
+    0.0,
+    0.0
+   ],
+   "energy": [
+    22.1833,
+    1.5889
+   ],
+   "charging": [
+    0.0,
+    0.0
+   ],
+   "reward": [
+    65.7047,
+    2.9871
+   ]
+  },
+  "astar": {
+   "success": "30/30",
+   "steps": [
+    44.3667,
+    3.1778
+   ],
+   "path_efficiency": [
+    1.0,
+    0.0
+   ],
+   "collisions": [
+    0.0,
+    0.0
+   ],
+   "energy": [
+    22.1833,
+    1.5889
+   ],
+   "charging": [
+    0.0,
+    0.0
+   ],
+   "reward": [
+    65.7047,
+    2.9871
+   ]
+  },
+  "bfs": {
+   "success": "30/30",
+   "steps": [
+    44.3667,
+    3.1778
+   ],
+   "path_efficiency": [
+    1.0,
+    0.0
+   ],
+   "collisions": [
+    0.0,
+    0.0
+   ],
+   "energy": [
+    22.1833,
+    1.5889
+   ],
+   "charging": [
+    0.0333,
+    0.0653
+   ],
+   "reward": [
+    65.7047,
+    2.9871
+   ]
+  }
+ },
+ "dynamic_obstacles": {
+  "ppo": {
+   "success": "30/30",
+   "steps": [
+    28.9333,
+    2.5494
+   ],
+   "path_efficiency": [
+    0.9792,
+    0.0144
+   ],
+   "collisions": [
+    0.4667,
+    0.3353
+   ],
+   "energy": [
+    14.2567,
+    1.2291
+   ],
+   "charging": [
+    0.0,
+    0.0
+   ],
+   "reward": [
+    49.6682,
+    2.2203
+   ]
+  },
+  "astar": {
+   "success": "30/30",
+   "steps": [
+    30.5,
+    3.1221
+   ],
+   "path_efficiency": [
+    0.9318,
+    0.0301
+   ],
+   "collisions": [
+    0.0,
+    0.0
+   ],
+   "energy": [
+    15.175,
+    1.5541
+   ],
+   "charging": [
+    0.0333,
+    0.0653
+   ],
+   "reward": [
+    50.0215,
+    2.2553
+   ]
+  },
+  "bfs": {
+   "success": "30/30",
+   "steps": [
+    31.5667,
+    3.5892
+   ],
+   "path_efficiency": [
+    0.9076,
+    0.0337
+   ],
+   "collisions": [
+    0.0,
+    0.0
+   ],
+   "energy": [
+    15.6783,
+    1.7907
+   ],
+   "charging": [
+    0.0333,
+    0.0653
+   ],
+   "reward": [
+    49.9514,
+    2.2276
+   ]
+  }
+ },
+ "battery_constrained": {
+  "ppo": {
+   "success": "0/30",
+   "steps": [
+    null,
+    null
+   ],
+   "path_efficiency": [
+    null,
+    null
+   ],
+   "collisions": [
+    0.0,
+    0.0
+   ],
+   "energy": [
+    45.0,
+    0.0
+   ],
+   "charging": [
+    0.0,
+    0.0
+   ],
+   "reward": [
+    33.1333,
+    3.4371
+   ]
+  },
+  "astar": {
+   "success": "30/30",
+   "steps": [
+    70.5,
+    4.6313
+   ],
+   "path_efficiency": [
+    0.9131,
+    0.0137
+   ],
+   "collisions": [
+    0.0,
+    0.0
+   ],
+   "energy": [
+    94.2233,
+    6.0198
+   ],
+   "charging": [
+    9.1667,
+    0.9354
+   ],
+   "reward": [
+    97.5005,
+    3.0688
+   ]
+  },
+  "bfs": {
+   "success": "30/30",
+   "steps": [
+    70.5,
+    4.6313
+   ],
+   "path_efficiency": [
+    0.9131,
+    0.0137
+   ],
+   "collisions": [
+    0.0,
+    0.0
+   ],
+   "energy": [
+    94.2233,
+    6.0198
+   ],
+   "charging": [
+    9.1667,
+    0.9354
+   ],
+   "reward": [
+    97.5005,
+    3.0688
+   ]
+  }
+ },
+ "battery_tuned": {
+  "ppo": {
+   "success": "27/30",
+   "steps": [
+    87.8889,
+    4.8984
+   ],
+   "path_efficiency": [
+    0.7302,
+    0.0224
+   ],
+   "collisions": [
+    0.0,
+    0.0
+   ],
+   "energy": [
+    119.85,
+    6.7975
+   ],
+   "charging": [
+    15.4333,
+    0.8998
+   ],
+   "reward": [
+    82.658,
+    9.8805
+   ]
+  },
+  "astar": {
+   "success": "30/30",
+   "steps": [
+    70.5,
+    4.6313
+   ],
+   "path_efficiency": [
+    0.9131,
+    0.0137
+   ],
+   "collisions": [
+    0.0,
+    0.0
+   ],
+   "energy": [
+    94.2233,
+    6.0198
+   ],
+   "charging": [
+    9.1667,
+    0.9354
+   ],
+   "reward": [
+    94.2072,
+    2.8717
+   ]
+  },
+  "bfs": {
+   "success": "30/30",
+   "steps": [
+    70.5,
+    4.6313
+   ],
+   "path_efficiency": [
+    0.9131,
+    0.0137
+   ],
+   "collisions": [
+    0.0,
+    0.0
+   ],
+   "energy": [
+    94.2233,
+    6.0198
+   ],
+   "charging": [
+    9.1667,
+    0.9354
+   ],
+   "reward": [
+    94.2072,
+    2.8717
+   ]
+  }
+ }
+}

@@ -1,0 +1,7 @@
+﻿Task in this module,Skills,Dates you worked on it
+"Warehouse grid simulator: layout, movement, collisions, battery, tasks","Python, Simulation",
+Gymnasium environment: 37-value observation and reward function,"Python, Reinforcement Learning",
+PPO training and evaluation on the single-robot floors,"Reinforcement Learning, Stable-Baselines3",
+A* and BFS baselines for comparison,"Python, Algorithms",
+Multi-agent training (IPPO / MAPPO) and testing,Reinforcement Learning,
+Dijkstra and DQN comparison runs,"Python, Reinforcement Learning",

@@ -5,3 +5,7 @@
 *.jpg binary
 *.zip binary
 *.npz binary
+*.pdf binary
+*.docx binary
+*.pptx binary
+*.xlsx binary
