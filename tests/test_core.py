@@ -8,7 +8,7 @@ import pytest
 from simulation import core, robot
 from simulation.core import HIT_PERSON, HIT_RACK, HIT_ROBOT, move, scan
 
-NOBODY = np.zeros((0, 9))
+NOBODY = np.zeros((0, core.PERSON_COLUMNS))
 
 
 def room(size=12):
@@ -32,7 +32,7 @@ def drive(pose, command, seconds, solid=None, people=NOBODY, limit=robot.MAX_SPE
 
 
 def person(x, y):
-    row = np.zeros((1, 9))
+    row = np.zeros((1, core.PERSON_COLUMNS))
     row[0, [core.P_X, core.P_Y, core.P_ROW, core.P_COL, core.P_DC]] = x, y, int(y), int(x), 1
     return row
 
@@ -85,6 +85,15 @@ def test_people_stop_for_a_robot_but_can_be_bumped():
     pose, _, worst = drive([[5, 6.74, 0]], [0.0, 0.0], 3, people=walker)
     assert worst[0] == 0
     assert math.dist(walker[0, :2], pose[0, :2]) > robot.RADIUS + core.PERSON_RADIUS
+
+
+def test_someone_boxed_in_by_robots_steps_over_one():
+    corridor = np.ones((3, 12), dtype=np.uint8)
+    corridor[1, 1:-1] = 0
+    someone = person(6.0, 1.74)
+    someone[0, core.P_SPEED] = 1.2
+    drive([[5.3, 1.5, 0], [7.2, 1.5, 0]], [0.0, 0.0], 12, solid=corridor, people=someone)
+    assert not 5.3 < someone[0, core.P_X] < 7.2
 
 
 def look(pose, people=NOBODY):

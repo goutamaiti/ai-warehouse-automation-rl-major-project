@@ -7,7 +7,7 @@ with more orders than the robots can serve, so deliveries show how fast the flee
 works. The orders, their order and where people start are the same for every
 driver; people then react to the robots, so their walks differ.
 
-Seeds 9000 and up are only for this script. Training and tuning never use them.
+Seeds 9100 and up are only for this script. Training and tuning never use them.
 Writes data/results/drivers.json and drivers.md.
 """
 
@@ -33,7 +33,7 @@ from drivers import ClassicalDriver, LearnedDriver  # noqa: E402
 from simulation.core import HIT_PERSON, HIT_RACK, HIT_ROBOT  # noqa: E402
 from simulation.warehouse import Setup, Warehouse  # noqa: E402
 
-FIRST_SEED = 9000
+FIRST_SEED = 9100
 MINUTES = 30
 #: floor, robots, people. Quiet and busy versions of both floors.
 FLOORS = (("small", 4, 2), ("small", 8, 4), ("large", 10, 4), ("large", 20, 12))

@@ -57,7 +57,27 @@ Sources, the power model and everything that is estimated are in
 
 ## Results
 
-RESULTS
+Both drivers served the same orders in the same warehouses, 30 warehouse minutes a run,
+ten runs each, on seeds that training and tuning never used. Training was repeated from
+three random seeds; the site uses seed 0, chosen before measuring.
+
+| Floor, 360° vision | Classical, deliveries per robot per hour | Learned, three trainings | Classical, bumps per km | Learned |
+|---|---|---|---|---|
+| Small, 4 robots, 2 people | 50.7 ± 1.2 | 54.7 to 55.3 | 12.2 | 2.3 to 5.7 |
+| Small, 8 robots, 4 people | 41.7 ± 1.7 | 51.4 to 52.1 | 19.9 | 8.3 to 14.2 |
+| Large, 10 robots, 4 people | 24.2 ± 0.4 | 24.8 to 25.2 | 5.1 | 1.1 to 3.0 |
+| Large, 20 robots, 12 people | 20.8 ± 2.7 | 23.9 to 24.3 | 10.6 | 3.2 to 6.1 |
+
+* The learned driver delivered more in every set-up. On a quiet large floor the gap is
+  small (2 to 4%, and most intervals overlap); with more traffic it is 15 to 25%.
+* The classical driver loses time to robots that block each other.
+* With 180° vision the learned driver delivers as much. The classical one bumps up to
+  3.5 times as often.
+* The learned driver still bumps into things, people included (0.1 to 1.3 times per km
+  with 360° vision). It is not a safety system.
+
+Every set-up, with 180° vision and stuck robots: [data/results/drivers.md](data/results/drivers.md).
+The classical driver is one method with settings from a 60-try search; a better planner may do better.
 
 ## Repository
 

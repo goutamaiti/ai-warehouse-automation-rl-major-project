@@ -17,7 +17,7 @@ from gymnasium.spaces import Box
 
 from drivers.view import LOOK_BACK, SEE, SIZE, hide_rear, view
 from simulation.core import (
-    CLEAR, HIT_PERSON, HIT_ROBOT, P_X, P_Y, move, place_people, rack_gap, random, scan,
+    CLEAR, HIT_PERSON, HIT_ROBOT, P_X, P_Y, PERSON_COLUMNS, move, place_people, rack_gap, random, scan,
 )
 from simulation.floors import get_floor
 from simulation.robot import MAX_REVERSE, MAX_SPEED, MAX_TURN, RADIUS, RAYS, SAFE_SPEED
@@ -210,7 +210,7 @@ class TrainingWorld(VecEnv):
         self.rng = rng.integers(1, 2**63, size=(floors, 1), dtype=np.uint64)
         self.pose = np.full((*n, 3), -9.0)
         self.vel = np.zeros((*n, 2))
-        self.people = np.zeros((floors, PEOPLE, 9))
+        self.people = np.zeros((floors, PEOPLE, PERSON_COLUMNS))
         self.n_people = np.where(kind == 0, rng.integers(0, 5, floors), rng.integers(0, 9, floors))
         self.limit = rng.choice([MAX_SPEED, MAX_SPEED, SAFE_SPEED], floors)
         self.front = rng.random(floors) < 0.4

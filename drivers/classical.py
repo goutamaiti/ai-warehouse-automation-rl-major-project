@@ -29,17 +29,17 @@ TURNS = 15
 #: with other seeds (scripts/tune_classical.py), so the comparison is with a
 #: classical driver at its best and not one left on its first guesses.
 SETTINGS = {
-    "look_ahead": 1.054,     # s each arc is followed for
-    "margin": 0.017,        # m, closest an arc may pass
-    "comfort": 0.185,       # m, passing closer than this costs something
-    "comfort_cost": 0.364,
-    "heading_cost": 0.08,  # per radian away from the route at the end of the arc
+    "look_ahead": 1.745,     # s each arc is followed for
+    "margin": 0.014,        # m, closest an arc may pass
+    "comfort": 0.176,       # m, passing closer than this costs something
+    "comfort_cost": 0.389,
+    "heading_cost": 0.032,  # per radian away from the route at the end of the arc
     # Per metre left of straight ahead while something is close in front, so two
     # robots that meet both move to their right.
-    "side_cost": 0.762,
+    "side_cost": 0.646,
     # Recovery: after this long without getting closer, back up for this long.
-    "give_up_s": 4.389,
-    "recover_s": 3.041,
+    "give_up_s": 10.081,
+    "recover_s": 4.661,
 }
 
 

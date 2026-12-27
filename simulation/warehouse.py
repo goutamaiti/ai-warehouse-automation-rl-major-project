@@ -13,7 +13,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from . import robot as spec
-from .core import CLEAR, P_MOVING, P_X, P_Y, move, place_people, scan
+from .core import CLEAR, PERSON_COLUMNS, P_MOVING, P_X, P_Y, move, place_people, scan
 from .floors import get_floor
 from .orders import PRODUCT_MIXES, PRODUCTS, Order
 from .routes import distance, distance_maps, route
@@ -121,7 +121,7 @@ class Warehouse:
 
         self.rng = np.array([setup.seed * 2654435761 + 1], dtype=np.uint64)
         self.order_rng = np.random.default_rng(setup.seed)
-        self.people = np.zeros((setup.people, 9))
+        self.people = np.zeros((setup.people, PERSON_COLUMNS))
         place_people(self.no_go, self.pose, self.people, self.rng)
         self.orders: list[Order] = []
         self.done: list[Order] = []

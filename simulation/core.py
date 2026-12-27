@@ -10,7 +10,7 @@ pose    (n, 3)  x, y, heading of each robot. Heading 0 points along +x and grows
                 towards +y.
 vel     (n, 2)  forward speed and turn rate now.
 command (n, 2)  forward speed and turn rate asked for.
-people  (p, 9)  see the P_* columns.
+people  (p, 11) see the P_* columns.
 solid   (h, w)  1 where there is a wall or racking, one entry per square metre.
 no_go   (h, w)  True where people do not walk: solid cells, docks and stations.
 """
@@ -39,8 +39,13 @@ PERSON_SIDE = 0.24
 #: waiting this long.
 PERSON_GAP = 0.35
 PERSON_PATIENCE = 4.0
+#: Someone boxed in by robots for this long steps over one, which takes this long.
+#: The robot is 9 cm high at the shell.
+PERSON_BOXED = 8.0
+PERSON_OVER = 1.5
 
-P_X, P_Y, P_ROW, P_COL, P_DR, P_DC, P_WAIT, P_MOVING, P_SPEED = range(9)
+P_X, P_Y, P_ROW, P_COL, P_DR, P_DC, P_WAIT, P_MOVING, P_SPEED, P_BOXED, P_OVER = range(11)
+PERSON_COLUMNS = 11
 
 STEP_ROW = np.array([0, 1, 0, -1])
 STEP_COL = np.array([1, 0, -1, 0])
@@ -154,6 +159,8 @@ def _contact(solid, pose, i, people, x, y):
             return HIT_ROBOT
     reach = (RADIUS + PERSON_RADIUS) ** 2
     for j in range(people.shape[0]):
+        if people[j, P_OVER] > 0.0:
+            continue
         px, py = people[j, P_X], people[j, P_Y]
         apart = (px - x) ** 2 + (py - y) ** 2
         if apart < reach and apart < (px - ox) ** 2 + (py - oy) ** 2:
@@ -252,6 +259,7 @@ def _walk(no_go, pose, people, j, rng):
     left = math.sqrt(dx * dx + dy * dy)
     stride = person[P_SPEED] * DT
     person[P_MOVING] = 0.0
+    person[P_OVER] = max(0.0, person[P_OVER] - DT)
     if left <= stride:
         person[P_X], person[P_Y] = tx, ty
         _choose_way(no_go, person, rng, False)
@@ -261,6 +269,8 @@ def _walk(no_go, pose, people, j, rng):
     blocked = False
     for k in range(pose.shape[0] + people.shape[0]):
         if k < pose.shape[0]:
+            if person[P_OVER] > 0.0:
+                continue
             ox, oy, radius = pose[k, 0], pose[k, 1], RADIUS
         else:
             if k - pose.shape[0] == j:
@@ -277,9 +287,14 @@ def _walk(no_go, pose, people, j, rng):
         person[P_X] += ux * stride
         person[P_Y] += uy * stride
         person[P_WAIT] = 0.0
+        person[P_BOXED] = max(0.0, person[P_BOXED] - 2 * DT)
         person[P_MOVING] = 1.0
         return
     person[P_WAIT] += DT
+    person[P_BOXED] += DT
+    if person[P_BOXED] > PERSON_BOXED:
+        person[P_BOXED], person[P_OVER] = 0.0, PERSON_OVER
+        return
     if person[P_WAIT] > PERSON_PATIENCE * (0.5 + random(rng)):
         person[P_WAIT] = 0.0
         # Head for a neighbour of the cell the person is standing in.

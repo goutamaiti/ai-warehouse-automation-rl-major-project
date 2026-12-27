@@ -45,7 +45,8 @@ These are not published. State them as assumptions when using results.
 * **Handling.** 5 seconds to load and 5 to unload. Product weights are round numbers.
 * **Back to work at 80%** after a robot had to charge.
 * **People** walk at about 1.2 m/s on the right of the aisle, count as circles of
-  22 cm radius, and stop for whatever is in front of them.
+  22 cm radius, and stop for whatever is in front of them. Someone boxed in by robots
+  for 8 seconds steps over one.
 * **Reversing** is limited to 0.1 m/s.
 
 A Roomba vacuum gets a shorter runtime from a battery like this one, because
@@ -96,7 +97,7 @@ in each, three quarters of them small floors. Each warehouse has its own number 
 people, speed limit and field of view (40% see only the front). All 576 robots are
 driven by the policy being trained, so it learns among others like itself. One run
 is 20 million robot decisions, about 46 days of one robot driving, and takes about
-10 minutes on 4 processor cores.
+7 minutes on 4 processor cores.
 
 Reward for each fifth of a second (`training/world.py`):
 
