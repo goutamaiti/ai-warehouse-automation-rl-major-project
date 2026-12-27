@@ -287,7 +287,7 @@ class Warehouse:
         else:
             before = self.since[i]
             self.since[i] += spec.SCAN_PERIOD
-            self.stuck_count += before < STUCK_AFTER <= self.since[i]
+            self.stuck_count += int(before < STUCK_AFTER <= self.since[i])
         off = np.hypot(*(self.pose[i, :2] - self.goals[self.goal[i]]))
         if off > ARRIVE_WITHIN or abs(self.vel[i, 0]) > ARRIVE_SPEED:
             return

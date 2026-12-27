@@ -19,85 +19,105 @@ from numba import njit, prange
 
 from simulation.core import random
 from simulation.robot import MAX_ACCEL, MAX_REVERSE, MAX_TURN, RADIUS, RAYS, SCAN_PERIOD
-from simulation.routes import FAR, aim, distance
+from simulation.routes import FINE, aim, distance
 
-LOOK_AHEAD = 1.6          # s each arc is followed for
 ARC_POINTS = 6
 SPEEDS = 6
 TURNS = 15
-MARGIN = 0.03             # m, closest an arc may pass
-COMFORT = 0.15            # m, passing closer than this costs something
-COMFORT_COST = 0.35
-HEADING_COST = 0.12       # per radian away from the route at the end of the arc
 
-#: Recovery: after this long without getting closer, back up for this long.
-GIVE_UP_S = 8.0
-RECOVER_S = 2.4
+#: The settings below were chosen by a random search on the evaluation's floors
+#: with other seeds (scripts/tune_classical.py), so the comparison is with a
+#: classical driver at its best and not one left on its first guesses.
+SETTINGS = {
+    "look_ahead": 1.054,     # s each arc is followed for
+    "margin": 0.017,        # m, closest an arc may pass
+    "comfort": 0.185,       # m, passing closer than this costs something
+    "comfort_cost": 0.364,
+    "heading_cost": 0.08,  # per radian away from the route at the end of the arc
+    # Per metre left of straight ahead while something is close in front, so two
+    # robots that meet both move to their right.
+    "side_cost": 0.762,
+    # Recovery: after this long without getting closer, back up for this long.
+    "give_up_s": 4.389,
+    "recover_s": 3.041,
+}
 
 
 @njit(cache=True)
-def _best_arc(ranges, field, goal, pose, vel, limit):
+def _best_arc(ranges, field, goal, pose, vel, limit, settings):
+    look_ahead, margin, comfort, comfort_cost, heading_cost, side_cost = settings[:6]
     x, y, heading = pose
     # Obstacle points near enough to matter, in the robot's own frame.
     px, py = np.empty(RAYS), np.empty(RAYS)
     n = 0
     for k in range(RAYS):
-        if ranges[k] < limit * LOOK_AHEAD + RADIUS + COMFORT:
+        if ranges[k] < limit * look_ahead + RADIUS + comfort:
             angle = 2 * math.pi * k / RAYS
             px[n], py[n] = ranges[k] * math.cos(angle), ranges[k] * math.sin(angle)
             n += 1
+    meeting = False
+    for k in range(-15, 16):
+        meeting |= ranges[k % RAYS] < 1.2
     low = max(0.0, vel[0] - MAX_ACCEL * SCAN_PERIOD)
     high = min(limit, vel[0] + MAX_ACCEL * SCAN_PERIOD)
     best, best_v, best_w = 1e9, 0.0, 0.0
     cos, sin = math.cos(heading), math.sin(heading)
+    dt = look_ahead / ARC_POINTS
+    arc_x, arc_y = np.empty(ARC_POINTS), np.empty(ARC_POINTS)
     for a in range(SPEEDS):
-        v = low + (high - low) * a / (SPEEDS - 1)
+        # Fastest first: a good arc found early rules out most of the others.
+        v = high - (high - low) * a / (SPEEDS - 1)
         for b in range(TURNS):
             w = MAX_TURN * (2 * b / (TURNS - 1) - 1)
-            # Fewer hard turns at speed would only waste arcs on the spot.
-            dt = LOOK_AHEAD / ARC_POINTS
-            ax, ay, turn, gap = 0.0, 0.0, 0.0, 1e9
             # Turn at the chosen rate for half the time, then straighten out.
+            ax, ay, turn = 0.0, 0.0, 0.0
             for s in range(ARC_POINTS):
                 if s < ARC_POINTS / 2:
                     turn += w * dt
                 ax += v * math.cos(turn) * dt
                 ay += v * math.sin(turn) * dt
-                for k in range(n):
-                    gap = min(gap, (px[k] - ax) ** 2 + (py[k] - ay) ** 2)
-            gap = math.sqrt(gap) - RADIUS
-            if gap < MARGIN and v > 0.0:
-                continue
+                arc_x[s], arc_y[s] = ax, ay
             ex, ey = x + cos * ax - sin * ay, y + sin * ax + cos * ay
-            if ex < 0 or ey < 0 or ex >= field.shape[1] / 5 or ey >= field.shape[0] / 5:
+            if ex < 0 or ey < 0 or ex >= field.shape[1] / FINE or ey >= field.shape[0] / FINE:
                 continue
             left = distance(field, ex, ey)
-            if left >= FAR:
+            # Nothing below makes an arc cheaper by more than its sideways reward.
+            if left - side_cost * abs(ay) >= best:
+                continue
+            gap = 1e9
+            for s in range(ARC_POINTS):
+                for k in range(n):
+                    gap = min(gap, (px[k] - arc_x[s]) ** 2 + (py[k] - arc_y[s]) ** 2)
+            gap = math.sqrt(gap) - RADIUS
+            if gap < margin and v > 0.0:
                 continue
             nx, ny, _, _ = aim(field, goal[0], goal[1], ex, ey, 0.6, 1.0)
             off = 0.0
             if (nx - ex) ** 2 + (ny - ey) ** 2 > 0.01:
                 off = math.atan2(ny - ey, nx - ex) - heading - turn
                 off = abs(math.atan2(math.sin(off), math.cos(off)))
-            cost = left + HEADING_COST * off
-            if gap < COMFORT:
-                cost += COMFORT_COST * (1 - max(gap, 0.0) / COMFORT)
+            cost = left + heading_cost * off
+            if gap < comfort:
+                cost += comfort_cost * (1 - max(gap, 0.0) / comfort)
+            if meeting:
+                # Headings grow to the right on the floor plan, so left is -y.
+                cost -= side_cost * ay
             if cost < best:
                 best, best_v, best_w = cost, v, w
     return best_v, best_w
 
 
 @njit(cache=True)
-def _command(ranges, field, goal, pose, vel, limit, memory, rng):
+def _command(ranges, field, goal, pose, vel, limit, settings, memory, rng):
     """``memory`` is [closest so far, seconds since then, recovery left, side]."""
     left = distance(field, pose[0], pose[1])
     if left < memory[0] - 0.2 or left > memory[0] + 3.0:
         memory[0], memory[1] = left, 0.0
     else:
         memory[1] += SCAN_PERIOD
-    if memory[2] <= 0.0 and memory[1] > GIVE_UP_S:
+    if memory[2] <= 0.0 and memory[1] > settings[6]:
         memory[0], memory[1] = left, 0.0
-        memory[2] = RECOVER_S * (0.5 + random(rng))
+        memory[2] = settings[7] * (0.5 + random(rng))
         memory[3] = 1.0 if random(rng) < 0.5 else -1.0
     if memory[2] > 0.0:
         memory[2] -= SCAN_PERIOD
@@ -105,23 +125,26 @@ def _command(ranges, field, goal, pose, vel, limit, memory, rng):
         for k in range(RAYS // 2 - 20, RAYS // 2 + 21):
             behind = min(behind, ranges[k])
         return (-MAX_REVERSE if behind > RADIUS + 0.05 else 0.0), memory[3] * 0.8
-    return _best_arc(ranges, field, goal, pose, vel, limit)
+    return _best_arc(ranges, field, goal, pose, vel, limit, settings)
 
 
 @njit(cache=True, parallel=True)
-def _all(scans, fields, goals, goal, pose, vel, limit, held, memory, rng, out):
+def _all(scans, fields, goals, goal, pose, vel, limit, held, settings, memory, rng, out):
     for i in prange(goal.shape[0]):
         if held[i]:
             memory[i, 0], memory[i, 1] = 1e9, 0.0
             out[i] = 0.0
         else:
             out[i, 0], out[i, 1] = _command(
-                scans[i], fields[goal[i]], goals[goal[i]], pose[i], vel[i], limit, memory[i], rng[i]
+                scans[i], fields[goal[i]], goals[goal[i]], pose[i], vel[i], limit, settings, memory[i], rng[i]
             )
 
 
 class ClassicalDriver:
     name = "classical"
+
+    def __init__(self, **changes: float) -> None:
+        self.settings = np.array(list({**SETTINGS, **changes}.values()))
 
     def reset(self, floor) -> None:
         self.memory = np.zeros((floor.n, 4))
@@ -136,5 +159,5 @@ class ClassicalDriver:
         self.memory[changed] = (1e9, 0.0, 0.0, 0.0)
         self.goal = floor.goal.copy()
         _all(floor.scan_now, floor.fields, floor.goals, floor.goal, floor.pose, floor.vel,
-             floor.speed_limit, floor.held, self.memory, self.rng, self.out)
+             floor.speed_limit, floor.held, self.settings, self.memory, self.rng, self.out)
         return self.out

@@ -1,9 +1,6 @@
 # Starts the simulator and the site, then opens the site.
 #
-#   .\start.ps1            start both
-#   .\start.ps1 -Verify    check the live floor and the published results first (a few minutes)
-
-param([switch]$Verify)
+#   .\start.ps1
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -14,7 +11,7 @@ $sitePort = 5190
 $python = Join-Path $root ".venv\Scripts\python.exe"
 if (-not (Test-Path $python)) { $python = "python" }
 
-& $python -c "import torch, stable_baselines3, fastapi, gymnasium"
+& $python -c "import numba, fastapi, uvicorn"
 if ($LASTEXITCODE -ne 0) { throw "Python packages are missing. Run: pip install -r requirements.txt" }
 if (-not (Test-Path "$root\frontend\node_modules\three")) {
     throw "Site packages are missing. Run: npm install --prefix frontend"
@@ -24,13 +21,6 @@ if (-not (Test-Path "$root\frontend\node_modules\three")) {
 foreach ($port in @($apiPort, $sitePort)) {
     $busy = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($busy) { throw "Port $port is in use by process $($busy.OwningProcess). Stop it, then run this again." }
-}
-
-if ($Verify) {
-    foreach ($check in @("verify_live_floor.py", "verify_results.py")) {
-        & $python "scripts\$check"
-        if ($LASTEXITCODE -ne 0) { throw "$check failed" }
-    }
 }
 
 $api = Start-Process $python -PassThru -WindowStyle Minimized -ArgumentList "-m", "uvicorn", "backend.main:app", "--port", $apiPort

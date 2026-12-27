@@ -5,6 +5,7 @@ whole project with a name you can return to. Newest is at the top.
 
 | Checkpoint | Date | What it added | On GitHub | Going back to the checkpoint below it removes |
 |---|---|---|---|---|
+| No tag yet | 2026-12-27 | Continuous motion: robots with the published speed, battery and charging of an iRobot Create 3, a 360° or 180° lidar, a newly trained driver and a dynamic window driver. Replaces the grid simulator, its models and its results | No, waiting for approval | Continuous motion. The grid simulator, its models and `data/` return |
 | No tag yet | 2026-12-27 | Clean-up: the site is one full-page 3D floor with everything laid over it, and also plays a recorded run in 3D. Earlier the same day: the 3D view and the warehouse settings | No, waiting for approval | The 3D site. The old pages, slides, demo sheets, diaries and older paper drafts return |
 | `checkpoint-4-final-exam` | 2026-12-19 | Multi-agent RL (IPPO/MAPPO), PPO drivers on the live floor, Dijkstra and DQN study, Cloudflare hosting, Train live, unseen-floor study, final-exam demo plan, and the report, papers, slides, demo prep and diaries | Yes, `feature/live-training` only; not merged, waiting for the guide | Everything in this row. The website returns to checkpoint 3 |
 | `checkpoint-3-website-phase-1` | 2026-11-01 | FloorCheck website: home page, plain wording, new look, new tabs, change log | Yes, `multi-robot` only | The new website. The old dashboard returns |

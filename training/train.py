@@ -1,6 +1,6 @@
 """Train the driving policy with PPO, and save it for the live floor.
 
-    python -m training.train --seed 0 --steps 30000000
+    python -m training.train --seed 0 --steps 20000000
 
 Writes ``drivers/models/driver_seed<N>.npz`` (the policy's weights, which the
 live floor runs without PyTorch) and ``data/training/seed<N>.json`` (the curve).
@@ -61,13 +61,14 @@ def save_policy(model: PPO, path: Path) -> None:
         path,
         **{f"w{i}": m.weight.detach().numpy() for i, m in enumerate(layers)},
         **{f"b{i}": m.bias.detach().numpy() for i, m in enumerate(layers)},
+        spread=model.policy.log_std.detach().exp().numpy(),
     )
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--steps", type=int, default=30_000_000)
+    parser.add_argument("--steps", type=int, default=20_000_000)
     parser.add_argument("--name", help="file name of the result; default driver_seed<N>")
     args = parser.parse_args()
     name = args.name or f"driver_seed{args.seed}"
@@ -76,7 +77,7 @@ def main() -> None:
     model = PPO(
         "MlpPolicy", world, seed=args.seed, device="cpu",
         n_steps=100, batch_size=9600, n_epochs=4, gamma=0.99, gae_lambda=0.95,
-        learning_rate=lambda left: 3e-4 * max(left, 0.1), ent_coef=0.001, clip_range=0.2,
+        learning_rate=lambda left: 3e-4 * max(left, 0.03), ent_coef=0.001, clip_range=0.2,
         policy_kwargs={"net_arch": HIDDEN, "activation_fn": torch.nn.ReLU, "log_std_init": -0.5},
     )
     curve = Curve(world)

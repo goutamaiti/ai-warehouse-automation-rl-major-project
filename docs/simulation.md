@@ -1,0 +1,118 @@
+# How the simulation works
+
+Units are metres, seconds and radians. Every number below is in the code with its
+source: the robot in [`simulation/robot.py`](../simulation/robot.py), the people in
+[`simulation/core.py`](../simulation/core.py), the rules for orders and charging in
+[`simulation/warehouse.py`](../simulation/warehouse.py).
+
+## The robot
+
+The robot is an **iRobot Create 3**, iRobot's research robot built on the Roomba
+i-series, carrying a **Slamtec RPLIDAR A1**. That combination is sold as the
+TurtleBot 4 Lite, so its figures are published.
+
+| | Value | Source |
+|---|---|---|
+| Diameter | 342 mm | [TurtleBot 4 manual][tb] |
+| Weight | 3.27 kg | [TurtleBot 4 manual][tb] |
+| Largest load | 9 kg | [Create 3 documentation][mech] |
+| Top speed | 0.46 m/s, or 0.306 m/s in safe mode | [Create 3 documentation][safety] |
+| Turning | 1.9 rad/s | [TurtleBot 4 manual][tb] |
+| Acceleration | 0.9 m/s² | [Create 3 documentation][safety] |
+| Distance between wheels | 233 mm | [iRobot's own simulator][sim] |
+| Battery | 26 Wh lithium-ion, 14.4 V | [Create 3 documentation][elec] |
+| Runtime | 2.5 to 4 hours, depending on load | [TurtleBot 4 manual][tb] |
+| Charging, empty to full | 2.5 hours | [TurtleBot 4 manual][tb] |
+| Returns to its dock at | 10% | [Create 3 documentation][elec] |
+| Lidar | 360°, 12 m, 5.5 scans a second, 1% error up to 3 m | [Slamtec][a1] |
+
+[tb]: https://turtlebot.github.io/turtlebot4-user-manual/overview/features.html
+[mech]: https://iroboteducation.github.io/create3_docs/hw/mechanical/
+[safety]: https://iroboteducation.github.io/create3_docs/api/safety/
+[elec]: https://iroboteducation.github.io/create3_docs/hw/electrical/
+[sim]: https://github.com/iRobotEducation/create3_sim
+[a1]: https://www.slamtec.com/en/lidar/a1spec
+
+### What is estimated
+
+These are not published. State them as assumptions when using results.
+
+* **Power at a given moment.** The longest runtime (4 h) is read as standing still
+  with the lidar on, which is 6.5 W. The shortest (2.5 h) is read as top speed with
+  9 kg, which is 10.4 W. In between, drive power grows with speed and with total weight.
+* **The shape of charging.** Steady to 80%, then slowing to a fifth of the rate at
+  100%, as lithium-ion packs do. The total is the published 2.5 hours.
+* **Handling.** 5 seconds to load and 5 to unload. Product weights are round numbers.
+* **Back to work at 80%** after a robot had to charge.
+* **People** walk at about 1.2 m/s on the right of the aisle, count as circles of
+  22 cm radius, and stop for whatever is in front of them.
+* **Reversing** is limited to 0.1 m/s.
+
+A Roomba vacuum gets a shorter runtime from a battery like this one, because
+suction and brushes use power that this robot does not spend.
+
+## Movement and contact
+
+A robot has a position and a heading, both continuous. Its driver asks for a forward
+speed and a turn rate; the wheels follow within their acceleration. Neither wheel can
+pass 0.46 m/s, so a robot slows down to turn. Motion is computed 20 times a second.
+If a robot runs into racking, another robot or a person, its bumper stops it there
+and one bump is counted. Aisles are 1 m wide, so two robots can pass with about
+30 cm to spare in total.
+
+Wheel slip, uneven floor and errors in the robot's estimate of its own position are
+not modelled.
+
+## What a robot knows
+
+* **Its lidar**, five times a second (the A1 manages 5.5): 180 distances with 1%
+  noise. With 180° vision, only the front half. Robots and people hide what is behind them.
+* **Its wheels**: present speed and turn rate.
+* **A map of the building**, which gives the distance to its goal and two points on
+  the way, 0.7 m and 2 m on. The map does not show robots or people.
+
+It is never told where anyone else is. It has to see them.
+
+## The two drivers
+
+**Learned.** A network with two hidden layers (256 and 128 units), the same one for
+every robot. It reads 103 numbers: the present scan and the one 0.4 s before, each
+reduced to the nearest hit in 45 sectors of 8°, and 13 numbers for the route, speeds,
+load and settings. It gives a forward speed and a turn rate.
+
+**Classical.** The dynamic window approach (Fox, Burgard and Thrun, 1997): try 90
+arcs, drop those that would hit something the lidar sees, take the one that ends
+nearest the goal. It backs up when it gets nowhere, and bears right when something is
+close in front. Its settings come from a random search on separate seeds
+(`scripts/tune_classical.py`).
+
+Both see exactly the same things. Fixed rules, the same for both, choose which robot
+takes an order (the nearest free one with enough charge) and when it goes to charge.
+
+## Training
+
+Proximal policy optimisation (Stable-Baselines3) on 48 warehouses at once, 12 robots
+in each, three quarters of them small floors. Each warehouse has its own number of
+people, speed limit and field of view (40% see only the front). All 576 robots are
+driven by the policy being trained, so it learns among others like itself. One run
+is 20 million robot decisions, about 46 days of one robot driving, and takes about
+10 minutes on 4 processor cores.
+
+Reward for each fifth of a second (`training/world.py`):
+
+| | |
+|---|---|
+| Getting closer to the goal along the route | +1 per metre |
+| Arriving | +2 |
+| Time | −0.02 |
+| Touching racking / a robot / a person | −0.4 / −0.6 / −1.2 |
+| Passing within 8 cm of anything | up to −0.12 |
+| Swinging the wheel from side to side | up to −0.01 |
+| No progress for 45 s | −3, and the robot is moved elsewhere |
+
+## Limits
+
+* The learned driver was trained on the two floors it is tested on. The seeds,
+  orders and people differ, but a floor of another shape has not been tried.
+* The map and the robot's own position are exact.
+* No result here was measured on a real robot.

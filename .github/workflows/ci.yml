@@ -16,16 +16,11 @@ jobs:
           python-version: "3.12"
           cache: pip
 
-      # Most of the suite (the simulator, the Gymnasium environment, the
-      # classical planners, the analytics and the API) does not need torch.
-      # Installing the full requirements.txt (torch is ~2 GB on Linux) would
-      # multiply the CI time, so the tests that do need torch or
-      # stable-baselines3 (trained fleet policy, multi-agent RL)
-      # skip themselves here and are run locally with the whole suite.
-      - name: Install test dependencies
+      # Training needs torch, which is about 2 GB. Its one test skips itself here.
+      - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install numpy PyYAML gymnasium pytest fastapi "uvicorn[standard]" httpx
+          pip install -r requirements.txt
 
       - name: Run tests
         run: pytest

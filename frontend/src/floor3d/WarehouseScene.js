@@ -356,7 +356,7 @@ export class WarehouseScene {
       if (view === 'follow' && mover) {
         const { x, z } = mover.model.root.position;
         this.flight = {
-          position: new THREE.Vector3(x + 0.1, 4.2, z + 1.1), target: new THREE.Vector3(x, 0.15, z), elapsed: 0, chase: mover,
+          position: new THREE.Vector3(x + 0.1, 5.2, z + 1.7), target: new THREE.Vector3(x, 0.15, z), elapsed: 0, chase: mover,
         };
       }
     }
