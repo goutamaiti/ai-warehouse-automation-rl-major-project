@@ -17,9 +17,10 @@ import math
 import numpy as np
 from numba import njit, prange
 
-from simulation.core import random
-from simulation.robot import MAX_ACCEL, MAX_REVERSE, MAX_TURN, RADIUS, RAYS, SCAN_PERIOD
+from simulation.robot import MAX_ACCEL, MAX_TURN, RADIUS, RAYS, SCAN_PERIOD
 from simulation.routes import FINE, aim, distance
+
+from .recovery import recover
 
 ARC_POINTS = 6
 SPEEDS = 6
@@ -109,22 +110,9 @@ def _best_arc(ranges, field, goal, pose, vel, limit, settings):
 
 @njit(cache=True)
 def _command(ranges, field, goal, pose, vel, limit, settings, memory, rng):
-    """``memory`` is [closest so far, seconds since then, recovery left, side]."""
-    left = distance(field, pose[0], pose[1])
-    if left < memory[0] - 0.2 or left > memory[0] + 3.0:
-        memory[0], memory[1] = left, 0.0
-    else:
-        memory[1] += SCAN_PERIOD
-    if memory[2] <= 0.0 and memory[1] > settings[6]:
-        memory[0], memory[1] = left, 0.0
-        memory[2] = settings[7] * (0.5 + random(rng))
-        memory[3] = 1.0 if random(rng) < 0.5 else -1.0
-    if memory[2] > 0.0:
-        memory[2] -= SCAN_PERIOD
-        behind = 1e9
-        for k in range(RAYS // 2 - 20, RAYS // 2 + 21):
-            behind = min(behind, ranges[k])
-        return (-MAX_REVERSE if behind > RADIUS + 0.05 else 0.0), memory[3] * 0.8
+    back, v, w = recover(ranges, distance(field, pose[0], pose[1]), settings[6], settings[7], memory, rng)
+    if back:
+        return v, w
     return _best_arc(ranges, field, goal, pose, vel, limit, settings)
 
 
