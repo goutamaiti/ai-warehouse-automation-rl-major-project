@@ -243,34 +243,8 @@ def allows(direction: np.ndarray, origin: Position, destination: Position) -> bo
     return delta == _DELTA[code]
 
 
-def directed_blocked_grid(
-    blocked: np.ndarray, direction: np.ndarray, origin: Position
-) -> np.ndarray:
-    """Blocked mask for a planner that is about to step out of ``origin``.
-
-    Cells the one-way rule forbids leaving ``origin`` for are marked blocked, so
-    an ordinary shortest-path search produces a legal first move without the
-    planner needing to know the rule exists. Only the first step is constrained,
-    which is enough: the controller replans every tick, so every step it takes
-    is checked against the cell it is actually leaving.
-    """
-    result = blocked.copy()
-    code = int(direction[origin])
-    if code == FREE:
-        return result
-    allowed = (origin[0] + _DELTA[code][0], origin[1] + _DELTA[code][1])
-    height, width = blocked.shape
-    for d_row, d_col in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-        cell = (origin[0] + d_row, origin[1] + d_col)
-        if not (0 <= cell[0] < height and 0 <= cell[1] < width):
-            continue
-        if cell != allowed:
-            result[cell] = True
-    return result
-
-
 def direction_summary(direction: np.ndarray) -> dict:
-    """Counts per direction code, for tests and the dashboard."""
+    """Counts per direction code, for tests and the site."""
     names = {FREE: "free", RIGHT: "right", LEFT: "left", DOWN: "down", UP: "up"}
     return {
         name: int((direction == code).sum()) for code, name in names.items()

@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 
-import { CellType as CELL } from '../lib/grid';
+import { CellType as CELL } from '../lib/cells';
 
 /** Everything painted: the floor, the wall sheeting, cartons and signs. Drawn on
  *  canvases so the page needs no image files and works with no internet. */
 
-const FONT = "'Space Grotesk', Inter, system-ui, sans-serif";
+const FONT = "'Source Sans 3 Variable', system-ui, sans-serif";
 
 /** A small seeded generator: the same floor gets the same scuffs and cartons. */
 export function seeded(seed) {
@@ -194,25 +194,9 @@ export function beltTexture() {
   return toTexture(canvas, true);
 }
 
-export function yardTexture() {
-  const [canvas, ctx] = makeCanvas(256, 256);
-  const random = seeded(7);
-  ctx.fillStyle = '#5d6670';
-  ctx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 2600; i += 1) {
-    ctx.fillStyle = random() > 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.10)';
-    ctx.fillRect(random() * 256, random() * 256, 2, 2);
-  }
-  return toTexture(canvas, true);
-}
-
-/** Flat lettering for wall signs and the number on a robot's lid. */
-export function textTexture(text, { width = 512, height = 128, size = 88, ink = '#fff', paper = null } = {}) {
+/** Flat lettering, for the number on a robot's lid. */
+export function textTexture(text, { width, height, size, ink }) {
   const [canvas, ctx] = makeCanvas(width, height);
-  if (paper) {
-    ctx.fillStyle = paper;
-    ctx.fillRect(0, 0, width, height);
-  }
   ctx.fillStyle = ink;
   ctx.font = `700 ${size}px ${FONT}`;
   ctx.textAlign = 'center';
@@ -267,13 +251,16 @@ export class Plate {
 export function robotPlate(plate, { id, battery, colour, note }) {
   const level = Math.round(battery);
   plate.draw(`${id}|${level}|${colour}|${note}`, (ctx, w, h) => {
-    ctx.fillStyle = 'rgba(11,18,32,0.88)';
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
     ctx.beginPath();
-    ctx.roundRect(2, 2, w - 4, h - 4, 22);
+    ctx.roundRect(2, 2, w - 4, h - 4, 12);
     ctx.fill();
+    ctx.strokeStyle = 'rgba(23,33,43,0.55)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
     ctx.fillStyle = colour;
     ctx.beginPath();
-    ctx.roundRect(10, 10, 60, h - 20, 15);
+    ctx.roundRect(10, 10, 60, h - 20, 7);
     ctx.fill();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -281,12 +268,12 @@ export function robotPlate(plate, { id, battery, colour, note }) {
     ctx.font = `700 42px ${FONT}`;
     ctx.fillText(String(id), 40, h / 2 + 2, 52);
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#ffffff';
-    ctx.font = `600 27px ${FONT}`;
+    ctx.fillStyle = '#17212b';
+    ctx.font = `600 29px ${FONT}`;
     ctx.fillText(note, 82, 32, w - 96);
-    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.fillStyle = 'rgba(23,33,43,0.18)';
     ctx.fillRect(82, 58, w - 102, 14);
-    ctx.fillStyle = level > 35 ? '#4ade80' : level > 15 ? '#fbbf24' : '#f87171';
+    ctx.fillStyle = level > 35 ? '#2f9e55' : level > 15 ? '#d99a0b' : '#d6382b';
     ctx.fillRect(82, 58, ((w - 102) * Math.max(0, Math.min(100, level))) / 100, 14);
   });
 }

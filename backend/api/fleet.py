@@ -1,11 +1,8 @@
 """HTTP routes for the continuously running warehouse.
 
-These sit apart from ``backend/api/routes.py`` on purpose. Those routes are
-read-mostly and serve the *measured* project: scenarios, recorded replays and
-the committed result tables. These ones drive a live floor whose numbers depend
-on how long a page was left open and when a person added a product, so mixing
-them into the same router would blur the line between a measurement and a demo.
-Every payload here carries a ``provenance`` field saying which it is.
+They drive a live floor whose numbers depend on how long a page was left open and
+when a person added an order, so every payload carries a ``provenance`` field
+saying it is a demonstration and not a measurement.
 """
 
 from __future__ import annotations
@@ -19,7 +16,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from backend.services import fleet_session as service
-from backend.services.simulation_service import ServiceError, load_scenario_config
+from backend.services.scenarios import ServiceError, load_scenario_config
 from simulation.warehouse import MAX_CUSTOM_SIZE, layout_from_grid
 
 router = APIRouter(prefix="/api/fleet")
@@ -82,7 +79,7 @@ class StartRequest(BaseModel):
     )
     layout: list[list[int]] | None = Field(
         default=None,
-        description="optional user-drawn grid of CellType integers, as for /api/run",
+        description="optional grid of CellType integers to run instead of a built-in floor",
     )
 
 
@@ -186,7 +183,7 @@ def state() -> dict[str, Any]:
 def add_task(request: TaskRequest) -> dict[str, Any]:
     """Add a product. The nearest idle robot is assigned on the next tick.
 
-    This is what the dashboard's product-location card calls. Dispatch runs at
+    This is what the site's order form calls. Dispatch runs at
     the top of the next tick, so a robot starts moving immediately rather than
     at some later scheduling pass.
     """

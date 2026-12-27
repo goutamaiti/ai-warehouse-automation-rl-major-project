@@ -15,9 +15,9 @@ It never touches the published evidence:
 * new models are tagged ``<tag>_seed<N>`` (``ppo_battery_long_s<N>`` for the
   battery run, matching its existing ``_s0`` name);
 * evaluation writes to ``data/seeds/<tag>/`` via ``--results-dir`` and
-  ``--episodes-dir``, never to ``data/results/`` or ``data/episodes/``;
-* before and after the run it hashes ``data/results`` and ``data/episodes`` and
-  stops with an error if either changed.
+  ``--episodes-dir``, never to ``data/results/``;
+* before and after the run it hashes ``data/results`` and
+  stops with an error if it changed.
 
 It is resumable: a (scenario, seed) whose result file already exists is skipped,
 so an interrupted night can simply be restarted. Progress is appended to
@@ -43,7 +43,7 @@ sys.path.insert(0, str(ROOT))
 from scripts.run_experiments import EPISODES, FIRST_SEED, TRAINED_SCENARIOS  # noqa: E402
 
 OUT = ROOT / "data" / "seeds"
-PROTECTED = [ROOT / "data" / "results", ROOT / "data" / "episodes"]
+PROTECTED = [ROOT / "data" / "results"]
 
 
 def tag_for(base_tag: str, seed: int) -> str:
@@ -190,7 +190,7 @@ def main(argv: list[str] | None = None) -> int:
             failures.append(f"{tag}: {exc}")
             log(f"[{index}/{len(plan)}] {tag}: FAILED - {exc}")
         if fingerprint() != before:
-            log("STOP: data/results or data/episodes changed - published evidence must never be touched")
+            log("STOP: data/results changed - published evidence must never be touched")
             return 2
 
     build_summary(args.seeds)

@@ -1,12 +1,11 @@
-﻿# Publishes the FloorCheck website to Cloudflare (static assets, see wrangler.jsonc),
+﻿# Publishes the site to Cloudflare (static assets, see wrangler.jsonc),
 # and optionally opens the
 # local API to it through a Cloudflare quick tunnel.
 #
 #   .\scripts\publish_cloudflare.ps1              site + live backend from this laptop
-#   .\scripts\publish_cloudflare.ps1 -StaticOnly  site only: replays and results
+#   .\scripts\publish_cloudflare.ps1 -StaticOnly  site only: the recorded run
 #
-# The site itself stays up on Cloudflare permanently. The live backend (Live floor,
-# PPO runs, the team-trained robots) works only while this window stays open: a
+# The site itself stays up on Cloudflare permanently. The live backend works only while this window stays open: a
 # quick tunnel ends when this script ends, and gets a new address on every start,
 # which is why the script re-uploads api-config.json each time.
 #
@@ -24,7 +23,7 @@ Set-Location $root
 $dist = Join-Path $root "frontend\dist"
 $siteOrigin = $Site.TrimEnd("/")
 $cloudflared = "C:\Program Files (x86)\cloudflared\cloudflared.exe"
-$logDir = Join-Path $env:TEMP "floorcheck-publish"
+$logDir = Join-Path $env:TEMP "warehouse-publish"
 New-Item -ItemType Directory -Force $logDir | Out-Null
 
 Write-Host "Building the website..." -ForegroundColor Cyan
@@ -74,12 +73,12 @@ Write-Host "Website: $siteOrigin" -ForegroundColor Green
 if ($StaticOnly) { return }
 
 Write-Host "Live backend is on while this window stays open. Press Ctrl+C to stop it." -ForegroundColor Yellow
-Write-Host "(The site keeps working without it, with replays and results only.)"
+Write-Host "(The site keeps working without it, with the recorded run.)"
 try {
     while (-not $api.HasExited -and -not $tunnel.HasExited) { Start-Sleep -Seconds 5 }
     Write-Host "The API or the tunnel stopped; see $logDir" -ForegroundColor Red
 } finally {
     foreach ($p in @($tunnel, $api)) { if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id -Force } }
     # The site checks the tunnel before using it, so visitors now get the static site.
-    Write-Host "Live backend stopped. The website stays up with replays and results." -ForegroundColor Cyan
+    Write-Host "Live backend stopped. The website stays up with the recorded run." -ForegroundColor Cyan
 }

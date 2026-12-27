@@ -1,6 +1,6 @@
 """Reproduce every number in ``data/results`` with a single command.
 
-    python scripts/run_experiments.py            # full run (trains 3 policies)
+    python scripts/run_experiments.py            # full run (trains 6 policies)
     python scripts/run_experiments.py --quick    # short run, for a smoke test
     python scripts/run_experiments.py --skip-training
 
@@ -89,7 +89,6 @@ def main(argv: list[str] | None = None) -> int:
                 "--episodes", str(args.episodes),
                 "--seed", str(FIRST_SEED),
                 "--controllers", *CONTROLLERS,
-                "--record", "1",
             ],
             args.dry_run,
         )
@@ -107,12 +106,11 @@ def main(argv: list[str] | None = None) -> int:
                 "--episodes", str(args.episodes),
                 "--seed", str(FIRST_SEED),
                 "--compare", *CONTROLLERS,
-                "--record", "1",
             ],
             args.dry_run,
         )
 
-    print("\nAll experiments finished. Results in data/results, replays in data/episodes.")
+    print("\nAll experiments finished. Results in data/results.")
     return 0
 
 

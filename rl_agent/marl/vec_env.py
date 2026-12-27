@@ -14,7 +14,7 @@ import numpy as np
 from gymnasium import spaces
 from stable_baselines3.common.vec_env import VecEnv
 
-from backend.services.simulation_service import load_scenario_config
+from backend.services.scenarios import load_scenario_config
 from simulation.fleet import FleetSimulation
 from simulation.rmfs import build_rmfs_layout
 

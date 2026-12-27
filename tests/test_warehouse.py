@@ -104,7 +104,7 @@ def test_layout_serialises_to_json_friendly_types():
     assert payload["legend"]["charging"] == int(CellType.CHARGING)
 
 
-# --- layout_from_grid: user-drawn warehouses (dashboard editor) -----------
+# --- layout_from_grid: hand-made warehouses -----------
 
 from simulation.warehouse import layout_from_grid
 

@@ -1,1 +1,1 @@
-"""FastAPI backend for the warehouse dashboard."""
+"""FastAPI backend for the live warehouse floor."""

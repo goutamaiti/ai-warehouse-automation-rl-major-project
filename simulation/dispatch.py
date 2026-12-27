@@ -33,7 +33,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Callable, Iterable
+from typing import Callable
 
 from .navigation import Position
 from .tasks import Task, TaskStatus
@@ -142,7 +142,7 @@ class TaskQueue:
         product: str | None = None,
         weight_kg: float = 0.0,
     ) -> DeliveryRequest:
-        """Queue a product for collection. This is what the dashboard card calls."""
+        """Queue a product for collection. This is what the site's order form calls."""
         if priority not in PRIORITY_RANK:
             raise ValueError(f"priority must be one of {list(PRIORITIES)}, got {priority!r}")
         request = DeliveryRequest(
@@ -173,12 +173,6 @@ class TaskQueue:
             (r for r in self.requests.values() if r.waiting),
             key=lambda r: (PRIORITY_RANK[r.priority], r.created_step, r.request_id),
         )
-
-    def assigned_to(self, robot_id: int) -> DeliveryRequest | None:
-        for request in self.requests.values():
-            if request.robot_id == robot_id and request.status is RequestStatus.ASSIGNED:
-                return request
-        return None
 
     # ------------------------------------------------------------------
     def dispatch(
@@ -287,14 +281,3 @@ class TaskQueue:
             # Whether priority does anything is read straight off these two.
             "mean_turnaround_by_priority": {name: mean(v) for name, v in by_priority.items()},
         }
-
-
-def idle_robot_positions(
-    members: Iterable, has_request: Callable[[int], bool]
-) -> dict[int, Position]:
-    """Positions of robots that are alive and not currently serving a request."""
-    return {
-        member.robot_id: member.position
-        for member in members
-        if member.alive and not has_request(member.robot_id)
-    }

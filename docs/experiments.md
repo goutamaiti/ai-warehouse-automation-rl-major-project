@@ -187,7 +187,7 @@ Every result above uses one trained policy (training seed 0). Each policy was
 retrained with seeds 1 and 2 - the identical command, only `--seed` changed -
 and evaluated on the same 30 episodes. Source: `data/seeds/summary.md`,
 produced by `python scripts/run_seed_study.py`, which writes only to
-`data/seeds/` and checks that `data/results` and `data/episodes` are unchanged.
+`data/seeds/` and checks that `data/results` is unchanged.
 
 | Scenario | Seed 0 (published) | Seed 1 | Seed 2 |
 |---|---|---|---|

@@ -1,18 +1,16 @@
 {
-  "name": "warehouse-rl-dashboard",
+  "name": "warehouse-simulation",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Dashboard for the AI-based warehouse automation system (RL robot navigation)",
+  "description": "Full-page 3D view of the live warehouse simulation",
   "scripts": {
-    "predev": "node scripts/copy-data.mjs",
     "dev": "vite",
-    "prebuild": "node scripts/copy-data.mjs",
     "build": "vite build",
-    "preview": "vite preview",
-    "copy-data": "node scripts/copy-data.mjs"
+    "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/source-sans-3": "^6.0.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "three": "^0.188.0"

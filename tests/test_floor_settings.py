@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from backend.main import app
 from backend.services import fleet_session as service
 from backend.services.fleet_session import FleetSession, FleetSessionError, FloorSettings
-from backend.services.simulation_service import load_scenario_config
+from backend.services.scenarios import load_scenario_config
 from simulation.products import LOAD_COST_PER_KG, PRODUCTS, PRODUCT_MIXES
 
 

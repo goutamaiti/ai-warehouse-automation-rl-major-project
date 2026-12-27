@@ -1,1342 +1,154 @@
+/* The floor is the page. Everything else is laid over it on plain panels, in the
+   manner of a labelled figure: one typeface, one ink, one accent. */
+
 :root {
-  /* A cool slate ramp for surfaces and text, one blue accent for what can be
-     clicked, and green, amber and red only where they mean pass, caution and
-     fail. Light by default: the demo is a projector in a lit room, and the page
-     prints into the report unchanged. */
-  --s0: #ffffff;   /* card */
-  --s1: #f1f5f9;   /* fill, inactive, track */
-  --s2: #e2e8f0;   /* hairline */
-  --s3: #cbd5e1;   /* light mark */
-  --s4: #5b6b82;   /* secondary text, mid mark */
-  --s5: #334155;   /* strong mark */
-  --s6: #0f172a;   /* ink, primary mark */
-
-  --bg: #f8fafc;
-  --surface: var(--s0);
-  --surface-2: var(--s1);
-  --border: var(--s2);
-  --text: var(--s6);
-  --muted: var(--s4);
-  --accent: #2563eb;
-  --accent-ink: #ffffff;
-  --accent-soft: #dbeafe;
-  --ok: #15803d;
-  --ok-soft: #dcfce7;
-  --warn: #b45309;
-  --danger: #dc2626;
-  --danger-soft: #fee2e2;
-
-  --navy: #0b1220;
-  --radius: 14px;
-  --radius-sm: 8px;
-  --shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 8px 24px rgba(15, 23, 42, 0.05);
-
-  --display: 'Space Grotesk', Inter, system-ui, sans-serif;
-  --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', 'Cascadia Mono', Consolas, monospace;
+  --ink: #17212b;
+  --quiet: #55626f;
+  --line: #d3dae1;
+  --panel: rgb(255 255 255 / 0.94);
+  --field: #ffffff;
+  --page: #eef1f4;
+  --accent: #1f4f9e;
+  --on-accent: #ffffff;
+  --alert: #b42318;
   color-scheme: light;
+  font: 400 15px/1.4 'Source Sans 3 Variable', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
 }
 
-/* Dark mode, for projectors that wash out a white page. The same ramp run in
-   reverse: every rule reads --s0..--s6, so nothing else needs a dark variant. */
-:root[data-theme='dark'] {
-  --s0: #111a2b;   /* card */
-  --s1: #1b2638;   /* fill, inactive, track */
-  --s2: #2b384e;   /* hairline */
-  --s3: #46556d;   /* light mark */
-  --s4: #a3b1c6;   /* secondary text, mid mark */
-  --s5: #cbd5e1;   /* strong mark */
-  --s6: #f1f5f9;   /* ink, primary mark */
-
-  --bg: #0b1220;
-  --accent: #60a5fa;
-  --accent-ink: #0b1220;
-  --accent-soft: #1e3a5f;
-  --ok: #4ade80;
-  --ok-soft: #14352a;
-  --warn: #fbbf24;
-  --danger: #f87171;
-  --danger-soft: #3f1d24;
-  --shadow: none;
+:root[data-theme='night'] {
+  --ink: #edf2f7;
+  --quiet: #a9b6c4;
+  --line: #35445a;
+  --panel: rgb(19 30 48 / 0.94);
+  --field: #1b2a42;
+  --page: #0a1222;
+  --accent: #9dc0f5;
+  --on-accent: #0a1222;
+  --alert: #ffa79c;
   color-scheme: dark;
 }
 
-/* Maps are not inverted here: they have their own dark palette in
-   lib/mapTheme, because inverting would turn the blue floor orange and the
-   yellow "carrying" robot blue. */
-
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  font-size: 15px;
-  line-height: 1.55;
-  -webkit-font-smoothing: antialiased;
-}
-
-code {
-  font-family: var(--mono);
-  font-size: 0.9em;
-  background: var(--surface-2);
-  padding: 0.1em 0.35em;
-  border-radius: var(--radius-sm);
-}
-
-.app {
-  max-width: 1600px;
-  margin: 0 auto;
-  padding: 24px 20px 48px;
-}
-
-.subtitle {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
-.layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 20px;
-  margin-top: 20px;
-  align-items: start;
-}
-
-@media (max-width: 960px) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.stage,
-.panel,
-.result-card,
-.live-run {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 20px;
-}
-
-.stage-header {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
-}
-
-label {
-  display: inline-flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-
-select,
-input[type='number'] {
-  background: var(--surface-2);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 6px 8px;
-  font-size: 0.9rem;
-  min-width: 120px;
-}
-
-button {
-  background: var(--surface-2);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 6px 12px;
-  font-size: 0.9rem;
-  cursor: pointer;
-}
-
-button:hover:not(:disabled) {
-  border-color: var(--accent);
-}
-
-button:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-button.primary {
-  background: var(--accent);
-  color: var(--accent-ink);
-  border-color: var(--accent);
-  font-weight: 600;
-}
-
-.canvas-wrapper {
-  width: 100%;
-  overflow-x: auto;
-}
-
-canvas {
-  display: block;
-  border-radius: var(--radius-sm);
-  background: var(--s1);
-}
-
-.legend {
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin: 12px 0 0;
-  padding: 0;
-  font-size: 0.78rem;
-  color: var(--muted);
-}
-
-.legend li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.swatch {
-  width: 12px;
-  height: 12px;
-  border-radius: 3px;
-  display: inline-block;
-  border: 1px solid transparent;
-}
-
-.swatch.outline {
-  background: transparent;
-  border: 2px solid currentColor;
-}
-
-.playback {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  margin-top: 14px;
-}
-
-.playback input[type='range'] {
-  flex: 1 1 200px;
-  accent-color: var(--accent);
-}
-
-.frame-counter {
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
-  font-size: 0.85rem;
-  min-width: 72px;
-  text-align: right;
-}
-
-.speed {
-  flex-direction: row;
-  align-items: center;
-  gap: 6px;
-}
-
-.panel h2,
-.live-run h2 {
-  font-size: 1rem;
-  margin: 18px 0 8px;
-}
-
-.panel h2:first-child {
-  margin-top: 0;
-}
-
-.kv {
-  margin: 0;
-  display: grid;
-  gap: 4px;
-}
-
-.kv > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 4px 0;
-  border-bottom: 1px solid var(--s2);
-}
-
-.kv dt {
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-
-.kv dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-.badge {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: var(--radius-sm);
-  font-size: 0.75rem;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-}
-
-.badge.ok,
-.badge.battery-ok {
-  color: var(--ok);
-  border-color: var(--s5);
-}
-
-.badge.battery-low {
-  color: var(--warn);
-  border-color: var(--s3);
-}
-
-.badge.fail,
-.badge.battery-critical {
-  color: var(--danger);
-  border-color: var(--s6);
-}
-
-.events {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
-}
-
-.event-delivery {
-  color: var(--ok);
-}
-
-.event-pickup {
-  color: var(--accent);
-}
-
-.event-charging {
-  color: var(--warn);
-}
-
-.event-collision_static,
-.event-collision_obstacle,
-.event-battery_depleted,
-.event-timeout {
-  color: var(--danger);
-}
-
-.live-run {
-  margin-top: 16px;
-}
-
-.live-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: flex-end;
-}
-
-.results {
-  margin-top: 24px;
-}
-
-.result-card {
-  margin-bottom: 14px;
-}
-
-.result-card header {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 10px;
-}
-
-.result-card h3 {
-  margin: 0;
-  font-size: 1rem;
-}
-
-.table-scroll {
-  overflow-x: auto;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.85rem;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Scoped to the results tables. As a bare `th, td` this applied to every table
-   on the site, so the method page's prose tables could not wrap and the page
-   scrolled sideways by over a thousand pixels - a pre-existing bug, not a
-   theme one. Numbers should not wrap; explanations must. */
-.results th,
-.results td,
-.result-card th,
-.result-card td,
-.table-scroll th,
-.table-scroll td {
-  text-align: right;
-  padding: 7px 10px;
-  border-bottom: 1px solid var(--border);
-  white-space: nowrap;
-}
-
-/* Everything else: a table is for reading, so it wraps. */
-th,
-td {
-  text-align: left;
-  padding: 7px 10px;
-  border-bottom: 1px solid var(--border);
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-th:first-child,
-td:first-child {
-  text-align: left;
-}
-
-thead th {
-  color: var(--muted);
-  font-weight: 600;
-  font-size: 0.78rem;
-}
-
-.muted {
-  color: var(--muted);
-}
-
-.small {
-  font-size: 0.8rem;
-}
-
-.error {
-  background: var(--s1);
-  border-left: 2px solid var(--s6);
-  color: var(--s6);
-  padding: 10px 14px;
-  border-radius: var(--radius-sm);
-  margin: 16px 0 0;
-}
-
-.app-footer {
-  margin-top: 28px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
-  color: var(--muted);
-  font-size: 0.82rem;
-}
-
-/* ---------------------------------------------------------------- */
-/* Tab navigation                                                    */
-/* ---------------------------------------------------------------- */
-
-.tab-bar {
-  display: flex;
-  gap: 4px;
-  margin-top: 16px;
-  border-bottom: 1px solid var(--border);
-}
-
-.tab-button {
-  background: transparent;
-  border: 1px solid transparent;
-  border-bottom: none;
-  border-radius: 2px 8px 0 0;
-  padding: 8px 16px;
-  color: var(--muted);
-  font-size: 0.9rem;
-  cursor: pointer;
-}
-
-.tab-button:hover {
-  color: var(--text);
-}
-
-.tab-button.active {
-  color: var(--text);
-  background: var(--surface);
-  border-color: var(--border);
-}
-
-/* ---------------------------------------------------------------- */
-/* Warehouse editor                                                  */
-/* ---------------------------------------------------------------- */
-
-.editor-page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  margin-top: 16px;
-}
-
-.template-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  margin-bottom: 12px;
-}
-
-.warehouse-editor {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.editor-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  align-items: flex-end;
-  justify-content: space-between;
-}
-
-.palette {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.palette-button {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 5px 10px 5px 6px;
-  font-size: 0.82rem;
-  color: var(--s5);
-  background: var(--s0);
-  border: 1px solid var(--s2);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-
-.palette-button:hover {
-  border-color: var(--s4);
-}
-
-/* The selected brush is outlined, NOT filled. Every other segmented pick on
-   the site fills with ink when active, but the swatch here is a small white
-   tile carrying the mark - fill it and the tile reads as a hole punched in the
-   button. Outline plus weight carries the state and leaves the brush legible,
-   which is the entire point of drawing it. */
-.palette-button.selected {
-  border-color: var(--s6);
-  box-shadow: inset 0 0 0 1px var(--s6);
-  color: var(--s6);
-  font-weight: 600;
-}
-
-/* A drawn swatch: the real mark, rendered by lib/cellArt at swatch size. */
-.swatch-canvas {
-  display: block;
-  flex-shrink: 0;
-  border-radius: 0;
-  background: transparent;
-}
-
-.editor-dims {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: flex-end;
-}
-
-.editor-dims input[type='number'] {
-  width: 72px;
-}
-
-/* The grid canvas only. The palette's brushes are canvases too now, and they
-   are buttons - a crosshair over them says "paint here", which they are not. */
-.warehouse-editor .canvas-wrapper canvas {
-  cursor: crosshair;
-  touch-action: none;
-}
-
-/* The reachability verdict, directly under the grid it judges. A left rule
-   rather than a tinted box, because the palette has no red and no green to
-   spend: a valid layout states itself in ink, an invalid one states itself in
-   ink too, and the difference is in the words. */
-.validation-status {
-  margin: 10px 0 0;
-  padding: 2px 0 2px 13px;
-  border-left: 2px solid var(--s3);
-  font-size: 0.85rem;
-  line-height: 1.5;
-  color: var(--muted);
-}
-
-.validation-status b {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.validation-status.ok {
-  border-left-color: var(--s6);
-}
-
-/* Not runnable: the rule is dashed, the same "incomplete" mark the charger
-   cell uses, so the two readings of a dashed line on this page agree. */
-.validation-status.fail {
-  border-left-style: dashed;
-  border-left-color: var(--s4);
-}
-
-.run-panel .live-controls {
-  margin-top: 4px;
-}
-
-.editor-results {
-  align-items: start;
-  margin-top: 16px;
-}
-
-/* ---------------------------------------------------------------- */
-/* Reward panel                                                      */
-/* ---------------------------------------------------------------- */
-
-.reward-panel {
-  margin-top: 16px;
-}
-
-.reward-panel-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 10px;
-}
-
-.reward-panel-header h2 {
-  margin: 0;
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--muted);
-}
-
-.reward-terms {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 10px;
-}
-
-.reward-term {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 10px 12px;
-  background: var(--surface-2);
-  opacity: 0.65;
-  transition: opacity 0.15s, border-color 0.15s;
-}
-
-.reward-term.active {
-  opacity: 1;
-  border-color: var(--accent);
-}
-
-.reward-term-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.reward-term-label {
-  font-weight: 600;
-  font-size: 0.88rem;
-}
-
-.reward-term-sign {
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-
-.reward-term-value {
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  font-size: 0.85rem;
-}
-
-.reward-term.tone-reward.active .reward-term-value { color: var(--ok); }
-.reward-term.tone-penalty.active .reward-term-value { color: var(--danger); }
-.reward-term.tone-shaping.active .reward-term-value { color: var(--accent); }
-
-.reward-term-rule {
-  margin: 4px 0 0;
-  font-size: 0.78rem;
-  color: var(--muted);
-}
-
-.reward-term-why {
-  margin: 4px 0 0;
-  font-size: 0.75rem;
-  color: var(--muted);
-  opacity: 0.85;
-}
-
-.reward-totals {
-  display: flex;
-  gap: 24px;
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-}
-
-.reward-totals dt {
-  color: var(--muted);
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.reward-totals dd {
-  margin: 2px 0 0;
-  font-size: 1.1rem;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
-
-/* ---------------------------------------------------------------- */
-/* Method page                                                       */
-/* ---------------------------------------------------------------- */
-
-.info-page {
-  margin-top: 16px;
-  max-width: 920px;
-}
-
-.info-hero h1 {
-  margin: 0 0 4px;
-  font-size: 1.6rem;
-}
-
-.info-section {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 18px 20px;
-  margin-top: 16px;
-}
-
-.info-section h2 {
-  margin: 0 0 10px;
-  font-size: 1rem;
-}
-
-.info-section h3 {
-  margin: 18px 0 8px;
-  font-size: 0.92rem;
-  color: var(--accent);
-}
-
-.info-section p {
-  margin: 8px 0;
-  color: var(--text);
-}
-
-.info-section ol {
-  margin: 8px 0;
-  padding-left: 20px;
-}
-
-.info-section li {
-  margin: 8px 0;
-}
-
-.info-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.85rem;
-  margin: 10px 0;
-}
-
-.info-table th,
-.info-table td {
-  text-align: left;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--border);
-  vertical-align: top;
-}
-
-.info-table tbody tr th {
-  color: var(--muted);
-  white-space: nowrap;
-  width: 160px;
-}
-
-.reward-table thead th {
-  color: var(--muted);
-  font-weight: 600;
-  font-size: 0.78rem;
-}
-
-.info-result-block {
-  margin-top: 20px;
-}
-
-.info-footer {
-  margin: 24px 0 40px;
-  text-align: center;
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-
-
-/* ------------------------------------------------------------------ fixes */
-
-/* The method page's definition table overflowed the page by 1,241px: long
-   explanatory cells do not wrap on their own, so the table grew to 1,331px and
-   the whole page scrolled sideways. A fixed layout plus wrapping keeps the
-   measure inside the column. */
-.info-table {
-  table-layout: fixed;
-  width: 100%;
-}
-
-.info-table th,
-.info-table td {
-  overflow-wrap: anywhere;
-  vertical-align: top;
-}
-
-/* Long inline code in prose wraps rather than pushing the page wide. */
-.info-page code,
-.info-section code {
-  overflow-wrap: anywhere;
-}
-
-/* ------------------------------------------- picker and comparison chart */
-
-/* A segmented pick, used for the driving method and the metric choice. */
-.pick {
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); }
+h1, h2, p, dl, dd, ul { margin: 0; padding: 0; }
+h1, h2 { font-size: 17px; font-weight: 650; line-height: 1.2; }
+ul { list-style: none; }
+
+main { position: fixed; inset: 0; overflow: hidden; }
+.stage { position: absolute; inset: 0; }
+.stage canvas { display: block; outline: none; touch-action: none; }
+.stage canvas:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.stage-failed { position: absolute; inset: 0; display: grid; place-content: center; padding: 24px; max-width: 46ch; margin: auto; }
+
+/* Controls */
+button, select, input[type='number'] {
   font: inherit;
-  font-size: 0.82rem;
-  color: var(--s5);
-  background: var(--s0);
-  border: 1px solid var(--s2);
-  border-radius: var(--radius-sm);
-  padding: 5px 11px;
-  cursor: pointer;
+  color: var(--ink);
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  min-height: 32px;
+  padding: 3px 10px;
 }
+button { cursor: pointer; white-space: nowrap; }
+button:hover:not(:disabled) { border-color: var(--quiet); }
+button:disabled { opacity: 0.5; cursor: default; }
+button.primary, button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+button.primary { font-weight: 600; }
+select { padding-right: 4px; }
+input[type='range'] { accent-color: var(--accent); width: 100%; margin: 0; }
+:is(button, select, input):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.pick:hover:not(:disabled) {
-  border-color: var(--s4);
-}
+.switch { display: flex; }
+.switch button { flex: 1; border-radius: 0; margin-left: -1px; }
+.switch button:first-child { border-radius: 4px 0 0 4px; margin-left: 0; }
+.switch button:last-child { border-radius: 0 4px 4px 0; }
 
-.pick.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-ink);
-}
+.note { color: var(--quiet); font-size: 13.5px; }
+.note code { font-size: 12px; overflow-wrap: anywhere; }
 
-.pick:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
+/* Panels */
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
 
-.controller-pick {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.pick-label {
-  font-size: 0.78rem;
-  color: var(--muted);
-  margin-right: 2px;
-}
-
-.metric-pick {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 14px 0 22px;
-}
-
-.results-head h2 {
-  margin-bottom: 4px;
-}
-
-.compare {
-  display: grid;
-  gap: 2px;
-}
-
-.compare-row {
-  display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
-  gap: 24px;
-  align-items: center;
-  padding: 13px 0;
-  border-bottom: 1px solid var(--s2);
-}
-
-.compare-row:last-child {
-  border-bottom: 0;
-}
-
-.compare-row header h3 {
-  margin: 0;
-  font-size: 0.92rem;
-  font-weight: 500;
-}
-
-.compare-row header p {
-  margin: 2px 0 0;
-  line-height: 1.4;
-}
-
-.bars {
-  display: grid;
-  gap: 5px;
-}
-
-.bar-row {
-  display: grid;
-  grid-template-columns: 92px minmax(0, 1fr) 58px;
-  gap: 12px;
-  align-items: center;
-}
-
-.bar-name {
-  font-size: 0.74rem;
-  color: var(--muted);
-}
-
-.bar-track {
-  position: relative;
-  height: 7px;
-  background: var(--s1);
-}
-
-.bar-track i {
+.side {
   position: absolute;
-  inset: 0 auto 0 0;
-  display: block;
-}
-
-/* "nothing succeeded" is a result, so it is drawn rather than left blank. */
-.bar-track i.none {
-  width: 100%;
-  background: repeating-linear-gradient(
-    90deg,
-    var(--s3) 0 2px,
-    transparent 2px 6px
-  );
-}
-
-/* The 95% interval, as a bracket over the bar. Where two brackets overlap the
-   difference is not real - which is the thing a bare table could never show. */
-.bar-track u {
-  position: absolute;
-  top: -3px;
-  bottom: -3px;
-  border-left: 1.5px solid var(--s6);
-  border-right: 1.5px solid var(--s6);
-  text-decoration: none;
-}
-
-.bar-value {
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 0.78rem;
-  text-align: right;
-}
-
-/* A collapsed three-way tie, on the SAME track as the bars it replaces.
-   As a flex row it overflowed the page by 92px: the bar carries an inline
-   percentage width and had flex-shrink: 0, so a tie near the top of the scale
-   claimed the whole row and pushed the figure and its sentence off the right
-   edge. Worse, its length was a fraction of the flex row rather than of the
-   bar track, so a tie and a bar of equal value were drawn different lengths -
-   the one thing a shared scale exists to prevent. Matching .bar-row's columns
-   fixes both: same track, same geometry, and the sentence drops onto its own
-   line instead of fighting for width. */
-.tied {
-  display: grid;
-  grid-template-columns: 92px minmax(0, 1fr) 58px;
-  gap: 5px 12px;
-  align-items: center;
-}
-
-.tied-bar {
-  grid-column: 2;
-  height: 7px;
-  max-width: 100%;
-  background: var(--s6);
-}
-
-.tied b {
-  grid-column: 3;
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 0.78rem;
-  text-align: right;
-}
-
-.tied em {
-  grid-column: 1 / -1;
-  font-style: normal;
-  font-size: 0.78rem;
-  color: var(--muted);
-  line-height: 1.4;
-}
-
-.reveal {
-  margin-top: 20px;
-}
-
-/* What a result block means, set off from the table it reads. A left rule
-   rather than a tinted box: it is commentary on the numbers above, not a
-   warning or an aside, and the palette has no second colour to spend on it. */
-.takeaway {
-  margin: 12px 0 0;
-  padding-left: 13px;
-  border-left: 2px solid var(--s6);
-  font-size: 0.85rem;
-  line-height: 1.6;
-  color: var(--s5);
-}
-
-/* --------------------------------------------- numbers, anywhere on the site */
-
-/* Both the comparison chart and the Info walkthrough mark their figures with
-   .num, which had no rule - the chart only looked right because .bar-value and
-   .tied b happened to set mono themselves. One utility, so a number reads as a
-   number wherever it appears and columns of them line up. */
-.num {
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-}
-
-/* -------------------------------------------------- Info reward walkthrough */
-
-/* The reward function used to be a static table of weights: a claim about what
-   the agent is paid. This drives the same terms from a real recording, so the
-   reader sees what each one actually charged on a given step. The prose stays
-   underneath each value - the explanation is the point of the page. */
-
-/* Which recording to walk. The same segmented pick as the results chart, so
-   "choose a thing to look at" looks the same wherever the site offers it. */
-.walk-pick {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 14px 0 0;
-}
-
-.walk-controls {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 14px 0 0;
-}
-
-.walk-controls input[type='range'] {
-  flex: 1 1 160px;
-  min-width: 0;
-  accent-color: var(--s6);
-}
-
-.walk-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 18px;
-  align-items: baseline;
-  padding: 10px 0;
-  margin-top: 10px;
-  border-top: 1px solid var(--s2);
-  border-bottom: 1px solid var(--s2);
-  font-size: 0.78rem;
-  color: var(--muted);
-}
-
-.walk-head b {
-  color: var(--text);
-  font-size: 0.9rem;
-  font-weight: 600;
-  margin-left: 4px;
-}
-
-/* An event on this step - a pickup, a delivery, a charge - called out rather
-   than left for the reader to infer from which term lit up. */
-.walk-event {
-  margin-left: auto;
-  padding: 1px 8px;
-  border: 1px solid var(--s6);
-  color: var(--text);
-  font-size: 0.72rem;
-  letter-spacing: 0.02em;
-}
-
-.terms {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
-  gap: 1px;
-  margin-top: 18px;
-  background: var(--s2);
-  border: 1px solid var(--s2);
-}
-
-/* Hairline grid, no card shadows: the cells are separated by the gap showing
-   through, which is why the container carries the line colour. */
-.term {
+  top: 12px;
+  width: 300px;
+  max-height: calc(100% - 24px);
   display: flex;
   flex-direction: column;
-  background: var(--s0);
-  padding: 12px 14px 14px;
-}
-
-/* A term that fired on this step is the only thing emphasised, and it is
-   emphasised by fill - the left edge goes to ink. No second colour. */
-.term.fired {
-  box-shadow: inset 2px 0 0 var(--s6);
-}
-
-.term header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
   gap: 10px;
+  padding: 12px;
 }
+.side.left { left: 12px; }
+.side.right { right: 12px; }
+.side.is-closed { width: auto; padding: 6px 6px 6px 12px; }
+.side header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.scroll { overflow-y: auto; min-height: 0; margin: 0 -12px; padding: 0 12px; scrollbar-width: thin; }
 
-.term header h3 {
-  margin: 0;
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--text);
-}
+.setup { display: grid; gap: 9px; }
+.setup label { display: grid; grid-template-columns: 1fr 150px; align-items: center; gap: 2px 8px; }
+.setup select, .setup input[type='number'] { width: 100%; }
+.setup .amount { grid-template-columns: 1fr auto; }
+.setup .amount input { grid-column: 1 / -1; }
 
-.term header b {
-  font-size: 0.9rem;
-  color: var(--s3);
-}
+.figures div { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+.figures dt { color: var(--quiet); }
+.figures dd { font-weight: 600; }
 
-.term.fired header b {
-  color: var(--text);
-}
-
-.term-rule {
-  margin: 6px 0 0;
-  font-family: var(--mono);
-  font-size: 0.72rem;
-  color: var(--s5);
-  line-height: 1.45;
-}
-
-.term-why {
-  margin: 6px 0 0;
-  font-size: 0.78rem;
-  color: var(--muted);
-  line-height: 1.5;
-}
-
-/* Pinned to the bottom of its cell: the terms carry different amounts of
-   prose, and strips that each stopped wherever their paragraph ended could not
-   be read down the column as a set. */
-.term-strip {
-  position: relative;
-  display: flex;
-  gap: 1px;
-  height: 13px;
-  margin-top: auto;
-  padding-top: 12px;
-  box-sizing: content-box;
-}
-
-.term-strip i {
-  flex: 1 1 0;
-  min-width: 0;
-}
-
-.term-strip i.off {
-  background: var(--s1);
-}
-
-.term-strip i.credit {
-  background: var(--s6);
-}
-
-.term-strip i.charge {
-  background: var(--s3);
-}
-
-/* The playhead, same idiom as the confidence bracket on the results chart. */
-.term-strip u {
-  position: absolute;
-  top: 9px;
-  bottom: -3px;
-  width: 0;
-  border-left: 1px solid var(--s6);
-  text-decoration: none;
-}
-
-@media (max-width: 760px) {
-  .walk-event {
-    margin-left: 0;
-  }
-}
-
-/* ------------------------------------------------------- learning curves */
-
-/* Two small charts per run, side by side, never one chart with two y-axes.
-   Same ink as the comparison above it: the line is the darkest mark on the
-   panel, the +-1 SD band a pale tint, grid and ticks recessive. */
-.training {
-  margin-top: 32px;
-}
-
-.curve-row {
-  padding: 16px 0;
-  border-bottom: 1px solid var(--s2);
-}
-
-.curve-row:last-of-type {
-  border-bottom: 0;
-}
-
-.curve-row header h3 {
-  margin: 0;
-  font-size: 0.92rem;
-  font-weight: 500;
-}
-
-.curve-row header p {
-  margin: 2px 0 10px;
-}
-
-.curve-pair {
+.list li { border-bottom: 1px solid var(--line); }
+.list button {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 20px;
-}
-
-.curve {
-  margin: 0;
-}
-
-.curve figcaption {
-  font-size: 0.74rem;
-  color: var(--muted);
-  margin-bottom: 4px;
-}
-
-.curve-plot {
-  position: relative;
-}
-
-.curve svg {
-  display: block;
+  grid-template-columns: 26px 1fr 64px 38px;
+  align-items: center;
+  gap: 8px;
   width: 100%;
-  height: auto;
-  overflow: visible;
-  cursor: crosshair;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
 }
+.list button:hover span:nth-child(2) { text-decoration: underline; }
+.list .is-open button { font-weight: 600; }
+.chip { border-radius: 4px; color: #17212b; font-style: normal; font-weight: 650; text-align: center; }
+.end { text-align: right; }
+.battery { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.battery i { display: block; height: 100%; background: #2f9e55; }
+.battery.is-low i { background: #d99a0b; }
+.battery.is-critical i { background: #d6382b; }
+.list dl { padding: 0 0 8px 34px; font-size: 14px; }
+.list dl div { display: flex; justify-content: space-between; gap: 12px; }
+.list dl dt { color: var(--quiet); }
+.list dl dd { text-align: right; }
 
-.curve-grid {
-  stroke: var(--s2);
-  stroke-width: 1;
-}
+.orders { width: 100%; border-collapse: collapse; font-size: 14px; }
+.orders th { position: sticky; top: 0; background: var(--field); font-weight: 600; text-align: left; }
+.orders th, .orders td { padding: 4px 6px 4px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.orders b { display: block; color: var(--alert); font-size: 12.5px; font-weight: 600; }
+.orders .is-delivered td { color: var(--quiet); }
 
-.curve-tick {
-  fill: var(--s4);
-  font-family: var(--mono);
-  font-size: 9px;
-}
-
-.curve-band {
-  fill: var(--s2);
-  opacity: 0.8;
-}
-
-.curve-line {
-  fill: none;
-  stroke: var(--s6);
-  stroke-width: 2;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-
-.curve-cross {
-  stroke: var(--s4);
-  stroke-width: 1;
-  stroke-dasharray: 2 2;
-}
-
-.curve-dot {
-  fill: var(--s6);
-  stroke: var(--s0);
-  stroke-width: 2;
-}
-
-/* Tooltip in text ink, never the series colour; anchored above the
-   crosshair and kept inside the plot by the transform. */
-.curve-tip {
+.middle {
   position: absolute;
-  top: -6px;
-  transform: translate(-50%, -100%);
-  background: var(--s0);
-  border: 1px solid var(--s3);
-  padding: 4px 8px;
-  font-size: 0.72rem;
-  color: var(--s5);
-  white-space: nowrap;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
   pointer-events: none;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  z-index: 2;
 }
+.middle > * { pointer-events: auto; }
+.dock, .order-form { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; padding: 8px; }
+.order-form { gap: 8px 12px; padding: 10px 12px; }
+.order-form label { display: flex; align-items: center; gap: 6px; }
+.message { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-color: var(--alert); color: var(--alert); max-width: 70ch; }
 
-.curve-tip b {
-  color: var(--text);
-  font-size: 0.82rem;
+@media (max-width: 999px) {
+  .side:not(.is-closed) { left: 12px; right: 12px; width: auto; max-height: 62%; background: var(--field); }
+  .has-sheet .side.is-closed { display: none; }
+  .side.is-closed h2 { display: none; }
+  .side.right.is-closed { padding: 6px; }
 }
-
-/* Why the setup controls are greyed out while a floor runs. */
-.floor-hint {
-  font-size: 0.76rem;
-  color: var(--muted);
-  align-self: center;
-}
-
-/* Priority choice on the product card: the site's segmented pick. */
-.priority-row {
-  gap: 6px;
-}
-
-/* --- Train live page ------------------------------------------------------ */
-.live-page { display: grid; gap: 16px; }
-.live-caption { max-width: 70ch; }
-.live-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
-.live-controls label { display: grid; gap: 4px; font-size: 0.9rem; }
-.live-badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.badge.warn { background: #fef3c7; color: #92400e; }
-.live-status { font-variant-numeric: tabular-nums; margin: 0; }
-.live-label { font-size: 0.9rem; margin: 4px 0 8px; }
-.live-side { display: grid; gap: 14px; align-content: start; }
-.live-chart { margin: 0; }
-.live-chart figcaption { font-size: 0.85rem; margin-bottom: 4px; }
-.live-chart svg { width: 100%; height: auto; }
-.live-chart .axis { stroke: currentColor; opacity: 0.35; }
-.live-chart .tick { font-size: 10px; fill: currentColor; opacity: 0.7; }
-.live-chart .pt { fill: var(--accent); opacity: 0.7; }
-.live-chart .roll { stroke: currentColor; stroke-width: 2; opacity: 0.8; }
-.live-config { font-size: 0.8rem; border-collapse: collapse; }
-.live-config th { text-align: left; padding-right: 12px; font-weight: 500; }
-.live-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
-.live-robot { margin: 0; min-width: 0; }
-.live-robot figcaption { font-size: 0.8rem; margin-top: 4px; }

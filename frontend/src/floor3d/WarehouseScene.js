@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
-import { CellType as CELL } from '../lib/grid';
-import { BELT_HEIGHT, buildWarehouse, createTextures } from './building';
+import { CellType as CELL } from '../lib/cells';
+import { BELT_HEIGHT, WALL_HEIGHT, buildWarehouse, createTextures } from './building';
 import { createForklift, createKit, createProduct, createRobot, createWorker } from './models';
 import { Plate, robotPlate, signPlate } from './textures';
 
@@ -43,9 +43,10 @@ const turnTowards = (from, to, share) =>
   from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * share;
 
 export class WarehouseScene {
-  constructor(container, layout, { onSelect, onPickCell, onView, reducedMotion = false } = {}) {
+  constructor(container, layout, { insets, onSelect, onPickCell, onView, reducedMotion = false }) {
     this.container = container;
     this.layout = layout;
+    this.insets = insets;
     this.onSelect = onSelect;
     this.onPickCell = onPickCell;
     this.onView = onView;
@@ -72,8 +73,7 @@ export class WarehouseScene {
     container.appendChild(canvas);
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.Fog('#c9d8e6', 60, 150);
-    this.scene.background = new THREE.Color('#c9d8e6');
+    this.scene.background = new THREE.Color();
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 300);
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = !reducedMotion;
@@ -81,12 +81,12 @@ export class WarehouseScene {
     this.controls.maxPolarAngle = Math.PI * 0.47;
     this.controls.minDistance = 3;
     // Dragging takes the camera off its preset, but keeps following a robot.
-    this.controls.addEventListener('start', () => {
-      this.flight = null;
-      if (this.view !== 'overview' && this.view !== 'top') return;
-      this.view = 'free';
-      this.onView?.('free');
-    });
+    // A click alone does not, so it waits for the camera to really turn.
+    let dragging = false;
+    this.controls.addEventListener('start', () => { dragging = true; });
+    this.controls.addEventListener('end', () => { dragging = false; });
+    this.controls.addEventListener('change', () => dragging && this.leavePreset());
+    canvas.addEventListener('wheel', () => this.leavePreset(), { passive: true });
 
     this.textures = createTextures();
     this.kit = createKit(this.textures);
@@ -200,18 +200,26 @@ export class WarehouseScene {
     const { clientWidth: w, clientHeight: h } = this.container;
     if (!w || !h) return;
     this.renderer.setSize(w, h);
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    // The camera frames the part of the page that no panel covers, and the
+    // picture carries on underneath them.
+    const { left, right, top, bottom } = this.insets;
+    const wide = Math.max(80, w - left - right);
+    const tall = Math.max(80, h - top - bottom);
+    this.camera.aspect = wide / tall;
+    this.camera.setViewOffset(wide, tall, -left, -top, w, h);
     // Until someone moves the camera, the whole floor stays in shot.
     if (this.view === 'overview' || this.view === 'top') this.setView(this.view, true);
+  }
+
+  setInsets(insets) {
+    this.insets = insets;
+    this.resize();
   }
 
   // ------------------------------------------------------------------ inputs
   setNight(night) {
     this.night = night;
-    const sky = night ? '#0a1222' : '#c9d8e6';
-    this.scene.background.set(sky);
-    this.scene.fog.color.set(sky);
+    this.scene.background.set(night ? '#0a1222' : '#eef1f4');
     this.sky.intensity = night ? 0.45 : 1.6;
     this.sky.color.set(night ? '#7f9fd6' : '#eaf3ff');
     this.sun.intensity = night ? 0.5 : 2.6;
@@ -225,6 +233,13 @@ export class WarehouseScene {
   setHighlight(cell) {
     this.cellRing.visible = Boolean(cell);
     if (cell) this.cellRing.position.set(this.building.toX(cell[1]), 0.036, this.building.toZ(cell[0]));
+  }
+
+  leavePreset() {
+    this.flight = null;
+    if (this.view !== 'overview' && this.view !== 'top') return;
+    this.view = 'free';
+    this.onView?.('free');
   }
 
   select(id) {
@@ -262,14 +277,15 @@ export class WarehouseScene {
   }
 
   /** The closest camera, at this tilt and turn, that shows every corner of the
-   *  floor clear of the panels along the top and bottom of the picture. */
+   *  building clear of the panels. */
   fitFloor(tilt, turn) {
     const { width, height } = this.layout;
     const direction = new THREE.Vector3(
       Math.sin(turn) * Math.cos(tilt), Math.sin(tilt), Math.cos(turn) * Math.cos(tilt)
     );
-    const corners = [-1, 1].flatMap((x) => [-1, 1].map((z) => new THREE.Vector3((x * width) / 2, 0, (z * height) / 2)));
+    const corners = [-1, 1].flatMap((x) => [-1, 1].flatMap((z) => [0, WALL_HEIGHT].map((y) => new THREE.Vector3((x * width) / 2, y, (z * height) / 2))));
     const probe = this.camera.clone();
+    probe.clearViewOffset();
     const target = new THREE.Vector3();
     // Far enough back that every corner starts out in front of the camera.
     let distance = Math.hypot(width, height) / 2 + 2;
@@ -287,9 +303,9 @@ export class WarehouseScene {
         low = Math.min(...seen.map((c) => c.y));
         high = Math.max(...seen.map((c) => c.y));
         wide = Math.max(...seen.map((c) => Math.abs(c.x)));
-        target.z -= ((low + high) / 2 - 0.02) * distance * 0.4;
+        target.z -= ((low + high) / 2) * distance * 0.4;
       }
-      if (high - low < 1.56 && wide < 0.97) break;
+      if (high - low < 1.9 && wide < 0.97) break;
     }
     return { position: direction.multiplyScalar(distance).add(target), target };
   }

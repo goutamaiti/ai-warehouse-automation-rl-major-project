@@ -1,15 +1,8 @@
 """A warehouse that keeps running, and the requests people drop into it.
 
-Why this is not ``run_live_episode``
-------------------------------------
-``simulation_service.run_live_episode`` runs a whole episode and hands back the
-finished recording for the browser to replay. That is the right shape for "show
-me what happened", and it is how every number in ``data/results/`` is produced.
-
-It cannot do what the dashboard's product-location card needs: a floor that is
-*already running* when someone adds a product, so the nearest free robot starts
-moving on the next tick. That needs a simulation that outlives a single request,
-which is what a :class:`FleetSession` is.
+Someone adds an order to a floor that is *already running*, and the nearest free
+robot starts moving on the next tick. That needs a simulation that outlives a
+single request, which is what a :class:`FleetSession` is.
 
 What this module is careful about
 ---------------------------------
@@ -41,7 +34,7 @@ from simulation.fleet import FleetSimulation
 from simulation.navigation import Position
 from simulation.products import LOAD_COST_PER_KG, PRODUCT_MIXES, PRODUCTS
 from simulation.rmfs import RmfsConfig, build_rmfs_layout, direction_summary
-from simulation.warehouse import CellType, WarehouseLayout
+from simulation.warehouse import WarehouseLayout
 
 #: Upper bound on queued-but-unserved requests. Not a limit on the warehouse -
 #: a bound on what one browser session can pile up, so a stuck page cannot grow
@@ -227,7 +220,7 @@ class FleetSession:
                 "route planner"
             )
         # Imported here so the classical floor never pays for torch.
-        from backend.services.simulation_service import MODELS_DIR
+        from backend.services.scenarios import MODELS_DIR
         from rl_agent.fleet_policy import FLEET_POLICY, FleetPPOController
 
         path = MODELS_DIR / f"{FLEET_POLICY}.zip"
@@ -248,7 +241,7 @@ class FleetSession:
                 "floor; use fewer, or the route planner"
             )
         # Imported here so the classical floor never pays for torch.
-        from backend.services.simulation_service import MODELS_DIR
+        from backend.services.scenarios import MODELS_DIR
         from rl_agent.marl.controller import FleetMARLController
 
         path = MODELS_DIR / "marl_fleet.zip"
@@ -455,7 +448,7 @@ class FleetSession:
         return payload
 
 
-#: The process-wide session. One warehouse, because the dashboard shows one
+#: The process-wide session. One warehouse, because the site shows one
 #: floor and a second would quietly compete for the same CPU.
 _session: FleetSession | None = None
 

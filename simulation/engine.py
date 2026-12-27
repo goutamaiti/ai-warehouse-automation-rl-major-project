@@ -42,7 +42,7 @@ class StepOutcome:
     """Everything that happened during one simulated step.
 
     The RL environment turns this into a scalar reward; the recorder turns it
-    into a dashboard frame. Neither interpretation lives here.
+    into a frame for the site. Neither interpretation lives here.
     """
 
     moved: bool = False
@@ -129,8 +129,7 @@ class WarehouseSimulation:
         self.config = config
         # The layout is a pure function of the config, so it is normally built
         # once and shared by every episode of this scenario. A caller that
-        # already has a layout (a user-drawn warehouse from the dashboard
-        # editor) passes it directly instead - everything downstream reads
+        # already has a hand-made layout passes it directly instead - everything downstream reads
         # ``self.layout``, never ``config.layout``, so the two paths are
         # interchangeable.
         self.layout: WarehouseLayout = layout if layout is not None else build_layout(config.layout)

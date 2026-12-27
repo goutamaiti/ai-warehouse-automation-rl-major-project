@@ -49,7 +49,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--record",
         type=int,
         default=1,
-        help="number of episodes per controller to save as a replay for the dashboard",
+        help="number of episodes per controller to save as a replay",
     )
     parser.add_argument("--results-dir", default="data/results")
     parser.add_argument("--episodes-dir", default="data/episodes")

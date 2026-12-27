@@ -1,17 +1,10 @@
-import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import '@fontsource-variable/source-sans-3';
 
 import App from './App';
-import { loadRuntimeConfig } from './lib/api';
 import './styles.css';
-import './floor.css';
-import './site.css';
 
-// The API address is settled before the first render, so no page ever sees it change.
-loadRuntimeConfig().finally(() => {
-  createRoot(document.getElementById('root')).render(
-    <StrictMode>
-      <App />
-    </StrictMode>
-  );
+// Signs in the 3D scene are painted once, so their typeface has to be there first.
+document.fonts.load("600 20px 'Source Sans 3 Variable'").catch(() => {}).finally(() => {
+  createRoot(document.getElementById('root')).render(<App />);
 });

@@ -21,7 +21,7 @@
    evaluates both the final policy and the best checkpoint.
 
 Never touches the published evidence: outputs go only to data/ablation/ and
-data/stability/; data/results and data/episodes are fingerprinted before and
+data/stability/; data/results is fingerprinted before and
 after every run and the script stops if either changes. Resumable: finished
 runs are skipped.
 """
@@ -31,7 +31,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import statistics
 import subprocess
 import sys
 import time
@@ -39,7 +38,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PROTECTED = [ROOT / "data" / "results", ROOT / "data" / "episodes"]
+PROTECTED = [ROOT / "data" / "results"]
 SEEDS = [0, 1, 2]
 EPISODES, FIRST_SEED = 30, 1000
 

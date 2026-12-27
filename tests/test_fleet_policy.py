@@ -21,7 +21,7 @@ from fastapi.testclient import TestClient
 
 from backend.main import app
 from backend.services import fleet_session as service
-from backend.services.simulation_service import load_scenario_config
+from backend.services.scenarios import load_scenario_config
 from environment import make_env
 from rl_agent.fleet_policy import (
     FLEET_POLICY,

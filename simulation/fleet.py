@@ -892,7 +892,7 @@ class FleetSimulation:
         }
 
     def snapshot(self, events: list[tuple[int, str]] | None = None) -> dict:
-        """JSON-serialisable state, for the API and the dashboard."""
+        """JSON-serialisable state, for the API and the site."""
         return {
             "step": max((m.counters.steps for m in self.members.values()), default=0),
             "robots": [

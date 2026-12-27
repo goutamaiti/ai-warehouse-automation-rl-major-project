@@ -24,7 +24,7 @@ from stable_baselines3 import PPO
 
 from backend.main import app
 from backend.services import fleet_session as service
-from backend.services.simulation_service import load_scenario_config
+from backend.services.scenarios import load_scenario_config
 from baselines.fleet_controller import astar_directed
 from baselines.signpost_rules import SignpostController
 from rl_agent.marl.controller import FleetMARLController

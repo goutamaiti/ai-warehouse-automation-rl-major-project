@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT))
 
 from run_marl_study import MAX_TICKS, ORDERS, build_floor, make_controller  # noqa: E402
 
-from backend.services.simulation_service import load_scenario_config  # noqa: E402
+from backend.services.scenarios import load_scenario_config  # noqa: E402
 from simulation.dispatch import TaskQueue  # noqa: E402
 from simulation.fleet import FleetSimulation  # noqa: E402
 from simulation.rmfs import allows  # noqa: E402

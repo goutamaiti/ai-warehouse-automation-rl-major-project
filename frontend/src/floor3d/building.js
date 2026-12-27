@@ -1,16 +1,15 @@
 import * as THREE from 'three';
 
-import { CellType as CELL } from '../lib/grid';
-import { BRAND } from '../lib/site';
+import { CellType as CELL } from '../lib/cells';
 import {
-  Plate, beltTexture, cartonTexture, floorTexture, glowTexture, seeded, textTexture, wallTexture, yardTexture,
+  Plate, beltTexture, cartonTexture, floorTexture, glowTexture, seeded, wallTexture,
 } from './textures';
 
 /** The parts of the warehouse that stay put, built once from the layout. */
 
-export const RACK_LEVELS = [0.14, 0.62, 1.1];
+const RACK_LEVELS = [0.14, 0.62, 1.1];
 export const BELT_HEIGHT = 1.02;
-const WALL_HEIGHT = 2.7;
+export const WALL_HEIGHT = 2.7;
 
 /** Collects many copies of one shape and draws them in a single call. */
 class Batch {
@@ -48,7 +47,6 @@ export function createTextures() {
     wall: wallTexture(),
     carton: cartonTexture(),
     belt: beltTexture(),
-    yard: yardTexture(),
     glow: glowTexture(),
   };
 }
@@ -78,10 +76,10 @@ export function buildWarehouse(layout, textures) {
   const at = (row, col) => grid[row]?.[col];
 
   // ------------------------------------------------------- ground and slab
-  textures.yard.repeat.set(30, 30);
+  // Outside there is only the page, darkened where the building casts a shadow.
   const yard = new THREE.Mesh(
     new THREE.PlaneGeometry(240, 240).rotateX(-Math.PI / 2),
-    paint('#ffffff', { map: textures.yard, roughness: 1 })
+    new THREE.ShadowMaterial({ opacity: 0.16 })
   );
   yard.position.y = -0.12;
   yard.receiveShadow = true;
@@ -175,17 +173,8 @@ export function buildWarehouse(layout, textures) {
   kerb.addTo(root);
   const sideFacing = (dx, dz) => sides.find((s) => s.dx === dx && s.dz === dz);
 
-  // The far wall carries the sign and roller doors.
+  // The far wall carries roller doors.
   const back = sideFacing(0, -1).group;
-  const sign = new THREE.Mesh(
-    new THREE.PlaneGeometry(7, 0.95),
-    new THREE.MeshStandardMaterial({
-      map: textTexture(`${BRAND} warehouse`, { width: 1024, height: 140, size: 96, paper: '#14325f' }),
-      roughness: 0.5,
-    })
-  );
-  sign.position.set(0, 2, 0.02);
-  back.add(sign);
   const slats = textures.wall.clone();
   slats.rotation = Math.PI / 2;
   slats.repeat.set(9, 1);
