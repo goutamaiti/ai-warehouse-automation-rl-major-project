@@ -1,11 +1,17 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// The dashboard is a static site: it replays episode recordings copied out of
-// ../data by scripts/copy-data.mjs. When VITE_API_BASE is set at build time it
-// additionally talks to the FastAPI backend for live runs.
 export default defineConfig({
+  // Relative addresses, so the built site works from any folder.
+  base: './',
   plugins: [react()],
-  server: { port: 5173 },
-  build: { outDir: 'dist', sourcemap: false },
+  server: {
+    port: 5173,
+    // The simulator, when it is running on this computer.
+    proxy: { '/api': process.env.SIMULATOR_URL ?? 'http://127.0.0.1:8000' },
+    // The recorded run is read straight from ../data.
+    fs: { allow: ['..'] },
+  },
+  // three.js alone is larger than the default warning.
+  build: { chunkSizeWarningLimit: 900 },
 });

@@ -62,8 +62,7 @@ def render_ascii(sim: WarehouseSimulation) -> str:
 class EpisodeRecorder:
     """Collects one frame per step so an episode can be replayed later.
 
-    The dashboard replays exactly these files, which means the animation the
-    examiner sees is a recording of a real run, never a mock-up.
+    The evaluation scripts save these with ``--record``.
     """
 
     controller: str
@@ -84,7 +83,7 @@ class EpisodeRecorder:
             seed=seed,
             layout=sim.layout.to_dict(),
             # The exact weights that produced every reward number in this
-            # recording, so a viewer (dashboard, report) never has to guess or
+            # recording, so a viewer never has to guess or
             # duplicate them from a config file.
             reward_config=dataclasses.asdict(sim.config.reward),
         )
@@ -100,7 +99,7 @@ class EpisodeRecorder:
 
         ``reward``/``reward_components`` are the values the environment
         computed for the step that produced this frame - the same numbers
-        shown in the dashboard's reward panel. The very first frame (the
+        shown beside a replay. The very first frame (the
         state right after reset) carries neither, since no action has
         happened yet.
         """

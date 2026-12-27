@@ -1,5 +1,6 @@
 {
-  // The public FloorCheck website: static files only, served by Cloudflare.
+  // The public site: static files only, served by Cloudflare. "name" is part of its
+  // address, so changing it would publish a second site.
   // Deployed by scripts/publish_cloudflare.ps1 (`npx wrangler deploy`).
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "floorcheck",

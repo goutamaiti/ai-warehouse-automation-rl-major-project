@@ -67,7 +67,7 @@ class WarehouseLayout:
         return int(self.grid[pos]) not in BLOCKING_CELLS
 
     def to_dict(self) -> dict:
-        """JSON-serialisable form consumed by the API and the dashboard."""
+        """JSON-serialisable form consumed by the API and the site."""
         return {
             "height": self.height,
             "width": self.width,
@@ -230,8 +230,8 @@ MAX_CUSTOM_SIZE = 40
 def layout_from_grid(grid: Sequence[Sequence[int]]) -> WarehouseLayout:
     """Build a :class:`WarehouseLayout` from a raw grid of cell-type integers.
 
-    This is the entry point for a user-drawn warehouse (the dashboard's
-    editor): unlike :func:`build_layout`, nothing is generated - every cell
+    This is the entry point for a hand-made warehouse:
+    unlike :func:`build_layout`, nothing is generated - every cell
     value must already be one of :class:`CellType`, and storage/packing/
     charging points are read directly off the grid instead of being placed by
     the procedural layout algorithm. The same :func:`validate_layout` used for
@@ -257,7 +257,7 @@ def layout_from_grid(grid: Sequence[Sequence[int]]) -> WarehouseLayout:
     # OverflowError is caught alongside ValueError because a Python int too
     # large for int64 raises the former, which is an ArithmeticError and so
     # escaped every `except ValueError` between here and the HTTP layer: a grid
-    # of 2**63 answered POST /api/run with a 500. One cell value below that
+    # of 2**63 answered POST /api/fleet/start with a 500. One cell value below that
     # (2**63 - 1) was already rejected properly as an unknown cell type, so the
     # only thing separating a clean 4xx from a server error was the width of an
     # integer.

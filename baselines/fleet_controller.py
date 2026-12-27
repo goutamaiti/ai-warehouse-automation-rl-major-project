@@ -29,7 +29,6 @@ reason.
 
 from __future__ import annotations
 
-import numpy as np
 
 from simulation.engine import Action
 from simulation.fleet import FleetSimulation

@@ -255,12 +255,18 @@ class FleetSimulation:
         task_queue: TaskQueue | None = None,
         yield_after: int = DEFAULT_YIELD_AFTER,
         directions: np.ndarray | None = None,
+        load_cost_per_kg: float = 0.0,
     ) -> None:
         if n_robots < 1:
             raise ValueError(f"a fleet needs at least one robot, got {n_robots}")
         if yield_after < 0:
             raise ValueError("yield_after must be zero (disabled) or positive")
+        if load_cost_per_kg < 0:
+            raise ValueError("load_cost_per_kg must be zero (disabled) or positive")
         self.yield_after = int(yield_after)
+        #: Extra share of ``move_cost`` drawn per kilogram carried. 0 keeps every
+        #: move at the same price, which is what every fleet study measured.
+        self.load_cost_per_kg = float(load_cost_per_kg)
         self.config = config
         self.n_robots = int(n_robots)
         self.layout = layout if layout is not None else build_layout(config.layout)
@@ -593,7 +599,7 @@ class FleetSimulation:
                     member.counters.yields += 1
                     member.counters.moves += 1
                     member.blocked_streak = 0
-                    robot_outcome.energy_used = battery_cfg.move_cost
+                    robot_outcome.energy_used = self.move_cost(member)
                 else:
                     robot_outcome.events.append("blocked_by_robot")
                     robot_outcome.energy_used = battery_cfg.idle_cost
@@ -601,11 +607,21 @@ class FleetSimulation:
                 moves[robot_id] = target
                 occupied[robot_id] = target
                 robot_outcome.moved = True
-                robot_outcome.energy_used = battery_cfg.move_cost
+                robot_outcome.energy_used = self.move_cost(member)
                 member.counters.moves += 1
                 member.blocked_streak = 0
 
         return moves
+
+    def move_cost(self, member: FleetMember) -> float:
+        """Battery one move costs this robot, including the package it carries."""
+        cost = self.config.battery.move_cost
+        if not self.load_cost_per_kg or not member.robot.carrying:
+            return cost
+        if self.queue is None or member.task is None:
+            return cost
+        weight = self.queue.requests[member.task.task_id].weight_kg
+        return cost * (1.0 + self.load_cost_per_kg * weight)
 
     def _sidestep(
         self,
@@ -876,7 +892,7 @@ class FleetSimulation:
         }
 
     def snapshot(self, events: list[tuple[int, str]] | None = None) -> dict:
-        """JSON-serialisable state, for the API and the dashboard."""
+        """JSON-serialisable state, for the API and the site."""
         return {
             "step": max((m.counters.steps for m in self.members.values()), default=0),
             "robots": [

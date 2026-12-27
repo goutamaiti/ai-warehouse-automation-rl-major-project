@@ -4,7 +4,7 @@ The queue exists to fix a measured failure, not a hypothetical one: with each
 robot generating its own task, two robots could be sent to the same storage
 point, meet in an aisle with no detour, and jam - five robots on ``default``
 deadlocked for exactly that reason. These tests pin the rules that stop it, and
-the properties the dashboard's product-location card depends on.
+the properties the site's order form depends on.
 """
 
 from __future__ import annotations

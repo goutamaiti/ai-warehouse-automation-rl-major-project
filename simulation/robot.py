@@ -46,7 +46,7 @@ class Robot:
         return self.battery <= 0.0
 
     def battery_state(self, config: BatteryConfig) -> str:
-        """Coarse battery label used by the dashboard and the A* controller."""
+        """Coarse battery label used by the site and the A* controller."""
         if self.battery <= config.critical_threshold:
             return "critical"
         if self.battery <= config.low_threshold:

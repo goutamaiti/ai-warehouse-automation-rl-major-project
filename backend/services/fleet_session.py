@@ -1,15 +1,8 @@
 """A warehouse that keeps running, and the requests people drop into it.
 
-Why this is not ``run_live_episode``
-------------------------------------
-``simulation_service.run_live_episode`` runs a whole episode and hands back the
-finished recording for the browser to replay. That is the right shape for "show
-me what happened", and it is how every number in ``data/results/`` is produced.
-
-It cannot do what the dashboard's product-location card needs: a floor that is
-*already running* when someone adds a product, so the nearest free robot starts
-moving on the next tick. That needs a simulation that outlives a single request,
-which is what a :class:`FleetSession` is.
+Someone adds an order to a floor that is *already running*, and the nearest free
+robot starts moving on the next tick. That needs a simulation that outlives a
+single request, which is what a :class:`FleetSession` is.
 
 What this module is careful about
 ---------------------------------
@@ -29,15 +22,19 @@ What this module is careful about
 
 from __future__ import annotations
 
+from dataclasses import dataclass, replace
 from typing import Any
+
+import numpy as np
 
 from baselines.fleet_controller import FleetPlannerController
 from simulation.config import ScenarioConfig
 from simulation.dispatch import TaskQueue
 from simulation.fleet import FleetSimulation
 from simulation.navigation import Position
+from simulation.products import LOAD_COST_PER_KG, PRODUCT_MIXES, PRODUCTS
 from simulation.rmfs import RmfsConfig, build_rmfs_layout, direction_summary
-from simulation.warehouse import CellType, WarehouseLayout
+from simulation.warehouse import WarehouseLayout
 
 #: Upper bound on queued-but-unserved requests. Not a limit on the warehouse -
 #: a bound on what one browser session can pile up, so a stuck page cannot grow
@@ -89,6 +86,47 @@ class FleetSessionError(Exception):
     """Raised for conditions the API turns into a 4xx response."""
 
 
+#: Automatic orders stop arriving while this many are still waiting, so a floor
+#: that cannot keep up shows a full queue instead of an endless one.
+MAX_AUTO_WAITING = 30
+
+
+@dataclass(frozen=True)
+class FloorSettings:
+    """What a person can vary on the live floor, on top of its rules.
+
+    Every default leaves the rules exactly as they are, so a floor started
+    without settings is the floor the fleet studies measured.
+    """
+
+    #: People and forklifts sharing the aisles. None keeps the rules' own number.
+    n_traffic: int | None = None
+    #: Charge every robot starts with. None keeps the rules' own level.
+    start_battery: float | None = None
+    #: Ticks between automatic orders. 0 means orders only arrive by hand.
+    order_every: int = 0
+    #: Chance that an automatic order is urgent.
+    urgent_share: float = 0.0
+    #: Key into PRODUCT_MIXES.
+    product_mix: str = "mixed"
+
+    def apply(self, config: ScenarioConfig) -> ScenarioConfig:
+        if self.product_mix not in PRODUCT_MIXES:
+            raise FleetSessionError(
+                f"unknown product mix {self.product_mix!r}; expected one of "
+                f"{sorted(PRODUCT_MIXES)}"
+            )
+        if self.n_traffic is not None:
+            config = replace(
+                config, obstacles=replace(config.obstacles, n_dynamic=self.n_traffic)
+            )
+        if self.start_battery is not None:
+            config = replace(
+                config, battery=replace(config.battery, start_level=self.start_battery)
+            )
+        return config
+
+
 class FleetSession:
     """One continuously running warehouse floor."""
 
@@ -100,7 +138,10 @@ class FleetSession:
         layout: WarehouseLayout | None = None,
         seed: int = 0,
         floor: str = "default",
+        settings: FloorSettings | None = None,
     ) -> None:
+        self.settings = settings or FloorSettings()
+        config = self.settings.apply(config)
         self.config = config
         self.seed = int(seed)
         self.floor = floor
@@ -140,6 +181,9 @@ class FleetSession:
                 layout=layout,
                 task_queue=self.queue,
                 directions=self.directions,
+                # Weightless packages, which is what an order without a product
+                # is, cost nothing extra whatever this is set to.
+                load_cost_per_kg=LOAD_COST_PER_KG,
             )
         except ValueError as exc:
             # Includes the unplaceable-fleet message, which names how many
@@ -159,6 +203,9 @@ class FleetSession:
                 raise FleetSessionError(str(exc)) from exc
         self.controller.reset(self.sim)
         self.ticks = 0
+        #: Separate from the simulation's generator, so automatic orders never
+        #: change how the people and forklifts move.
+        self._order_rng = np.random.default_rng(self.seed)
 
     def _trained_controller(self):
         if self.sim.layout.shape != POLICY_FLOOR_SHAPE:
@@ -173,7 +220,7 @@ class FleetSession:
                 "route planner"
             )
         # Imported here so the classical floor never pays for torch.
-        from backend.services.simulation_service import MODELS_DIR
+        from backend.services.scenarios import MODELS_DIR
         from rl_agent.fleet_policy import FLEET_POLICY, FleetPPOController
 
         path = MODELS_DIR / f"{FLEET_POLICY}.zip"
@@ -194,7 +241,7 @@ class FleetSession:
                 "floor; use fewer, or the route planner"
             )
         # Imported here so the classical floor never pays for torch.
-        from backend.services.simulation_service import MODELS_DIR
+        from backend.services.scenarios import MODELS_DIR
         from rl_agent.marl.controller import FleetMARLController
 
         path = MODELS_DIR / "marl_fleet.zip"
@@ -206,9 +253,17 @@ class FleetSession:
     # requests
     # ------------------------------------------------------------------
     def add_request(
-        self, pickup: Position, dropoff: Position, priority: str = "normal"
+        self,
+        pickup: Position,
+        dropoff: Position,
+        priority: str = "normal",
+        product: str | None = None,
     ) -> dict[str, Any]:
         """Queue a product. The nearest idle robot takes it on the next tick."""
+        if product is not None and product not in PRODUCTS:
+            raise FleetSessionError(
+                f"unknown product {product!r}; expected one of {sorted(PRODUCTS)}"
+            )
         pending = len(self.queue.waiting())
         if pending >= MAX_PENDING_REQUESTS:
             raise FleetSessionError(
@@ -226,7 +281,14 @@ class FleetSession:
             )
 
         try:
-            request = self.queue.add(pickup, dropoff, step=self.ticks, priority=priority)
+            request = self.queue.add(
+                pickup,
+                dropoff,
+                step=self.ticks,
+                priority=priority,
+                product=product,
+                weight_kg=PRODUCTS[product].weight_kg if product else 0.0,
+            )
         except ValueError as exc:
             raise FleetSessionError(str(exc)) from exc
         return request.to_dict()
@@ -270,6 +332,26 @@ class FleetSession:
             )
         return position
 
+    def _add_automatic_order(self) -> None:
+        """One random order, when the settings say the next one is due."""
+        every = self.settings.order_every
+        if every <= 0 or self.ticks % every != 0:
+            return
+        if len(self.queue.waiting()) >= MAX_AUTO_WAITING:
+            return
+        rng = self._order_rng
+        layout = self.sim.layout
+        pickup = layout.storage_points[int(rng.integers(len(layout.storage_points)))]
+        dropoff = layout.packing_stations[int(rng.integers(len(layout.packing_stations)))]
+        mix = PRODUCT_MIXES[self.settings.product_mix]
+        urgent = rng.random() < self.settings.urgent_share
+        self.add_request(
+            pickup,
+            dropoff,
+            priority="urgent" if urgent else "normal",
+            product=mix[int(rng.integers(len(mix)))],
+        )
+
     # ------------------------------------------------------------------
     # running
     # ------------------------------------------------------------------
@@ -279,6 +361,7 @@ class FleetSession:
             # A finished floor is reported, not silently restarted: whoever is
             # watching needs to know it stopped and why.
             return self.state(stopped_reason=self._stopped_reason())
+        self._add_automatic_order()
         actions = self.controller.act(self.sim)
         outcome = self.sim.step(actions)
         self.ticks += 1
@@ -354,6 +437,9 @@ class FleetSession:
             list(p) for p in self.sim.layout.packing_stations
         ]
         payload["floor"] = self.floor
+        payload["products"] = [
+            PRODUCTS[name].to_dict() for name in PRODUCT_MIXES[self.settings.product_mix]
+        ]
         if self.directions is not None:
             # Sent once with the layout, never per frame: 1,380 integers is
             # fine alongside the grid and wasteful ten times a second.
@@ -362,7 +448,7 @@ class FleetSession:
         return payload
 
 
-#: The process-wide session. One warehouse, because the dashboard shows one
+#: The process-wide session. One warehouse, because the site shows one
 #: floor and a second would quietly compete for the same CPU.
 _session: FleetSession | None = None
 
@@ -382,6 +468,7 @@ def start(
     layout: WarehouseLayout | None = None,
     seed: int = 0,
     floor: str = "default",
+    settings: FloorSettings | None = None,
 ) -> FleetSession:
     """Start a warehouse, replacing any already running."""
     global _session
@@ -392,6 +479,7 @@ def start(
         layout=layout,
         seed=seed,
         floor=floor,
+        settings=settings,
     )
     return _session
 

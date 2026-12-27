@@ -60,8 +60,8 @@ class WarehouseEnv(gym.Env):
         self.render_mode = render_mode
 
         # ``layout``, when given, overrides the layout the config would
-        # otherwise generate - this is how a user-drawn warehouse from the
-        # dashboard editor is simulated with the same physics and reward as
+        # otherwise generate - this is how a hand-made warehouse
+        # is simulated with the same physics and reward as
         # every procedurally generated scenario.
         self.sim = WarehouseSimulation(config, layout=layout)
         self.window = int(config.observation_window)
@@ -327,7 +327,7 @@ class WarehouseEnv(gym.Env):
     def observation_labels(self) -> list[str]:
         """Human-readable name of every observation index.
 
-        Used by the tests and by the dashboard; being able to name each feature
+        Used by the tests; being able to name each feature
         is also what makes the observation space explainable in a viva.
         """
         labels = [

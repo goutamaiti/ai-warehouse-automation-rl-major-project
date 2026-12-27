@@ -27,7 +27,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from backend.services.simulation_service import load_scenario_config  # noqa: E402
+from backend.services.scenarios import load_scenario_config  # noqa: E402
 from baselines.fleet_controller import FleetPlannerController  # noqa: E402
 from baselines.signpost_rules import SignpostController  # noqa: E402
 from simulation.dispatch import TaskQueue  # noqa: E402

@@ -1,11 +1,8 @@
 """HTTP routes for the continuously running warehouse.
 
-These sit apart from ``backend/api/routes.py`` on purpose. Those routes are
-read-mostly and serve the *measured* project: scenarios, recorded replays and
-the committed result tables. These ones drive a live floor whose numbers depend
-on how long a page was left open and when a person added a product, so mixing
-them into the same router would blur the line between a measurement and a demo.
-Every payload here carries a ``provenance`` field saying which it is.
+They drive a live floor whose numbers depend on how long a page was left open and
+when a person added an order, so every payload carries a ``provenance`` field
+saying it is a demonstration and not a measurement.
 """
 
 from __future__ import annotations
@@ -19,7 +16,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from backend.services import fleet_session as service
-from backend.services.simulation_service import ServiceError, load_scenario_config
+from backend.services.scenarios import ServiceError, load_scenario_config
 from simulation.warehouse import MAX_CUSTOM_SIZE, layout_from_grid
 
 router = APIRouter(prefix="/api/fleet")
@@ -59,9 +56,30 @@ class StartRequest(BaseModel):
         ),
     )
     seed: int = Field(default=0, ge=0, le=2**31 - 1)
+    n_traffic: int | None = Field(
+        default=None,
+        ge=0,
+        le=40,
+        description="people and forklifts in the aisles; omit to keep the scenario's number",
+    )
+    start_battery: float | None = Field(
+        default=None,
+        ge=20,
+        le=100,
+        description="starting charge in percent; omit to keep the scenario's level",
+    )
+    order_every: int = Field(
+        default=0, ge=0, le=500, description="ticks between automatic orders; 0 = none"
+    )
+    urgent_share: float = Field(
+        default=0.0, ge=0, le=1, description="chance that an automatic order is urgent"
+    )
+    product_mix: Literal["mixed", "light", "heavy"] = Field(
+        default="mixed", description="which products the orders are drawn from"
+    )
     layout: list[list[int]] | None = Field(
         default=None,
-        description="optional user-drawn grid of CellType integers, as for /api/run",
+        description="optional grid of CellType integers to run instead of a built-in floor",
     )
 
 
@@ -72,6 +90,10 @@ class TaskRequest(BaseModel):
     dropoff: list[int] = Field(description="[row, column] to deliver it to")
     priority: Literal["normal", "urgent"] = Field(
         default="normal", description="urgent requests are dispatched before normal ones"
+    )
+    product: str | None = Field(
+        default=None,
+        description="product id from the layout payload; omit for a weightless package",
     )
 
 
@@ -128,6 +150,13 @@ def start(request: StartRequest) -> dict[str, Any]:
         layout=custom,
         seed=request.seed,
         floor=request.floor,
+        settings=service.FloorSettings(
+            n_traffic=request.n_traffic,
+            start_battery=request.start_battery,
+            order_every=request.order_every,
+            urgent_share=request.urgent_share,
+            product_mix=request.product_mix,
+        ),
     )
     return {"layout": session.layout(), "state": session.state()}
 
@@ -154,12 +183,18 @@ def state() -> dict[str, Any]:
 def add_task(request: TaskRequest) -> dict[str, Any]:
     """Add a product. The nearest idle robot is assigned on the next tick.
 
-    This is what the dashboard's product-location card calls. Dispatch runs at
+    This is what the site's order form calls. Dispatch runs at
     the top of the next tick, so a robot starts moving immediately rather than
     at some later scheduling pass.
     """
     session = _handle(service.current)
-    created = _handle(session.add_request, request.pickup, request.dropoff, request.priority)
+    created = _handle(
+        session.add_request,
+        request.pickup,
+        request.dropoff,
+        request.priority,
+        request.product,
+    )
     return {"request": created, "queue": session.queue.stats()}
 
 

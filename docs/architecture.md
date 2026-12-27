@@ -7,20 +7,20 @@ it, which is what makes it possible to swap the controller (PPO, A*, BFS,
 random) without touching the world, and to run training with rendering off.
 
 ```text
-              Dashboard (React)            <- replays recordings, shows metrics
-                     |  HTTP (optional)
-              FastAPI backend              <- scenarios, replays, live runs
-                     |
-   +-----------------+------------------+
-   |                 |                  |
- Controllers    Analytics/runner    Recorder
- (PPO, A*, BFS)      |                  |
-   |                 |                  |
-   +----> Gymnasium environment <--------+   <- observation + reward only
-                     |
-          Warehouse simulation engine          <- all dynamics live here
-                     |
-   layout  |  robot  |  tasks  |  obstacles
+   Measured results                         Live floor
+
+   analytics/runner, data/results           3D site (frontend/)
+          |                                        |  HTTP, event stream
+   Controllers (PPO, A*, BFS)               FastAPI (backend/)
+          |                                        |
+   Gymnasium environment                    Fleet controllers (A*, PPO, multi-agent RL)
+   (observation + reward)                          |
+          |                                        |
+   simulation/engine.py                     simulation/fleet.py + dispatch.py
+   one robot                                many robots, one order queue
+          +--------------------+-------------------+
+                               |
+            layout  |  robot  |  tasks  |  obstacles
 ```
 
 ### Who owns what
@@ -39,20 +39,11 @@ random) without touching the world, and to run training with rendering off.
 | PPO training / evaluation | `rl_agent/` | Stable-Baselines3 |
 | Episode loop, metrics, reports | `analytics/` | One loop shared by every controller |
 | Text and JSON rendering | `simulation/renderer.py` | Read-only consumer of the state |
-| HTTP API | `backend/` | Thin layer over `backend/services`; `POST /api/run` accepts an optional user-drawn `layout` grid (see `simulation.warehouse.layout_from_grid`) |
-| Dashboard | `frontend/` | Three tabs: Dashboard (replays recorded JSON), Editor (paints a layout, runs it), Info (in-app explanation) |
-| Offline sandbox | `frontend/src/lib/offlineSimulation.js` | Independent JS port of the engine + reward, used by the Editor's A*/BFS/Random controllers when no backend is connected. Not a source of reported results - see `docs/experiments.md` |
-
-### Two deviations from the structure in the project memo
-
-1. `simulation/engine.py` was split out of `simulation/warehouse.py`. Keeping
-   the static map and the step logic in one file made it the largest module in
-   the project; splitting them keeps each under ~300 lines and makes the
-   "layout is immutable, engine is mutable" boundary explicit.
-2. `analytics/runner.py` was added. Both `baselines/evaluate_baselines.py` and
-   `rl_agent/evaluate.py` need to run episodes and collect metrics; a shared
-   loop is what guarantees the two are measured identically, and it avoids the
-   duplicated episode loop the memo warns against.
+| Several robots on one floor | `simulation/fleet.py`, `simulation/dispatch.py`, `simulation/zones.py` | Shared order queue, nearest free robot, charger zones |
+| Live floor | `backend/services/fleet_session.py` | One running floor; served by `backend/api/fleet.py` |
+| 3D scene | `frontend/src/floor3d/` | Draws the simulator's frames and decides nothing |
+| Panels over the scene | `frontend/src/App.jsx`, `frontend/src/components/` | Set-up, controls, figures, robots, orders |
+| Recorded run | `data/fleet/recorded_run.json` | Played when no simulator is running; `scripts/run_fleet_studies.py recorded_run` |
 
 ## Why the reward lives outside the engine
 
@@ -83,9 +74,7 @@ ScenarioConfig -> WarehouseSimulation -> WarehouseEnv
                                                                 |
                                                     analytics/metrics.summarise
                                                                 |
-                                        data/results/*.json + *.md, data/episodes/*.json
-                                                                |
-                                                    frontend (static copy) / API
+                                                    data/results/*.json + *.md
 ```
 
 Every artefact under `data/` is produced by a real run and carries the seeds

@@ -3,7 +3,7 @@
     python scripts/export_training_curves.py
 
 ``data/logs/`` is git-ignored (it holds TensorBoard files and per-environment
-monitor CSVs), so neither GitHub nor the deployed dashboard ever sees it. This
+monitor CSVs), so GitHub never sees it. This
 script reads the one file in each run that is a learning curve in the usual
 sense - Stable-Baselines3's ``eval/evaluations.npz``, written by the
 EvalCallback every ``eval_freq`` steps from ``n_eval_episodes`` deterministic
@@ -12,7 +12,7 @@ run to ``data/training/<tag>.json``.
 
 Nothing is smoothed, resampled or interpolated: each point is one evaluation
 that actually happened, with the mean and standard deviation of its episodes.
-Runs whose logs were not retained are simply absent; the dashboard says so.
+Runs whose logs were not retained are simply absent.
 """
 
 from __future__ import annotations

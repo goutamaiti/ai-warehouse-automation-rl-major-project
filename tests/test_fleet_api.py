@@ -1,6 +1,6 @@
 """Tests for the continuously running warehouse and its HTTP surface.
 
-The behaviour these pin is the one the dashboard's product-location card
+The behaviour these pin is the one the site's order form
 depends on: a floor that is already running when a product is added, and the
 nearest free robot moving on the next tick rather than at some later scheduling
 pass.
@@ -100,11 +100,6 @@ def test_the_large_floor_has_battery_rules_of_its_own(client):
     )
     assert response.status_code == 400
     assert "46x30" in response.json()["detail"]
-
-
-def test_fleet_only_rules_are_not_offered_as_a_trained_scenario(client):
-    names = {scenario["name"] for scenario in client.get("/api/scenarios").json()}
-    assert "battery_large_floor" not in names
 
 
 def test_an_unknown_scenario_is_a_404(client):

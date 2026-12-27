@@ -15,8 +15,8 @@ one_way      One-way lanes against two-way, 12 and 20 robots, 200-product
              backlog, 400 ticks, seeds 1000-1004.
 priority     Five late products marked urgent against normal on the 21x15 floor,
              4 robots, backlog of 20, seeds 0-4.
-home_floor   One whole run recorded for the website's home page, which has no
-             backend to run one: 10 robots, 40 products, the first held-out seed.
+recorded_run One whole run for the site to play when no simulator is running:
+             10 robots, 40 products, the first held-out seed.
 ppo_fleet    A trained single-robot policy on the Live floor against A*: 40
              products, 1 to 8 robots, seeds 2000-2009. Sampled moves and planner
              trips to chargers were chosen on seeds 0-4, so these seeds test them.
@@ -34,7 +34,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from backend.services.simulation_service import load_scenario_config  # noqa: E402
+from backend.services.scenarios import load_scenario_config  # noqa: E402
 from backend.services.fleet_session import FleetSession  # noqa: E402
 from baselines.fleet_controller import FleetPlannerController  # noqa: E402
 from simulation.dispatch import TaskQueue  # noqa: E402
@@ -372,54 +372,70 @@ def ppo_fleet() -> dict:
     }
 
 
-def home_floor() -> dict:
+def recorded_run() -> dict:
     robots, products, seed = 10, 40, HELD_OUT_SEEDS[0]
+    rules = "battery_large_floor"
     session = FleetSession(
-        load_scenario_config("battery_large_floor"), n_robots=robots, seed=seed, floor="rmfs"
+        load_scenario_config(rules), n_robots=robots, seed=seed, floor="rmfs"
     )
     rng = np.random.default_rng(seed)
     for _ in range(products):
         session.queue.add(*_random_product(session.sim.layout, rng), step=0)
 
-    def compact(frame: dict) -> dict:
-        carrying = {r["id"] for r in frame["robots"] if r["carrying"]}
-        return {
-            "robots": [
-                [*r["position"], int(r["carrying"]), round(r["battery"]), int(r["alive"])]
-                for r in frame["robots"]
-            ],
-            "waiting": [
-                q["pickup"]
-                for q in frame["requests"]
-                if q["status"] == "waiting"
-                or (q["status"] == "assigned" and q["robot_id"] not in carrying)
-            ],
-            "delivered": frame["fleet"]["tasks_delivered"],
-        }
+    orders: dict[int, dict] = {}
 
-    frames = [compact(session.state())]
-    while frames[-1]["delivered"] < products and session.ticks < MAX_TICKS:
-        frames.append(compact(session.tick()))
+    def compact(frame: dict, tick: int) -> list:
+        """One row per robot, noting on each order when its status changed."""
+        for request in frame["requests"]:
+            order = orders.setdefault(
+                request["id"],
+                {key: request[key] for key in ("id", "pickup", "dropoff", "priority")},
+            )
+            if request["robot_id"] is not None:
+                order["robot_id"] = request["robot_id"]
+                order.setdefault("assigned", tick)
+            if request["status"] == "delivered":
+                order.setdefault("delivered", tick)
+        rows = []
+        for r in frame["robots"]:
+            if r["carrying"]:
+                orders[r["task"]["id"]].setdefault("picked", tick)
+            rows.append(
+                [
+                    *r["position"],
+                    round(r["battery"]),
+                    int(r["alive"]),
+                    r["counters"]["moves"],
+                    r["counters"]["blocked_by_robot"],
+                ]
+            )
+        return rows
+
+    frame = session.state()
+    frames = [compact(frame, 0)]
+    while frame["fleet"]["tasks_delivered"] < products and session.ticks < MAX_TICKS:
+        frame = session.tick()
+        frames.append(compact(frame, session.ticks))
         if session.sim.done:
             break
 
     layout = session.layout()
-    print(f"{frames[-1]['delivered']} of {products} delivered in {session.ticks} ticks")
+    print(f"{frame['fleet']['tasks_delivered']} of {products} delivered in {session.ticks} ticks")
     return {
-        "rules": "battery_large_floor",
+        "rules": rules,
+        "controller": "astar",
         "seed": seed,
-        "products": products,
         "layout": {
-            key: layout[key] for key in ("grid", "width", "height", "directions")
+            **{
+                key: layout[key]
+                for key in ("grid", "width", "height", "directions", "dropoff_choices", "floor")
+            },
+            "zones": [{"name": z["name"], "charger": z["charger"]} for z in layout["zones"]],
         },
+        "critical_battery": session.config.battery.critical_threshold,
+        "orders": list(orders.values()),
+        # Per tick, per robot: row, column, battery %, still charged, moves, times blocked.
         "frames": frames,
-        # Full-charge range of the two battery plans the home page compares.
-        "moves_on_full_charge": {
-            rules: round(battery.capacity / battery.move_cost)
-            for rules, battery in (
-                (name, load_scenario_config(name).battery) for name in RULES
-            )
-        },
     }
 
 
@@ -427,7 +443,7 @@ STUDIES = {
     "reliability": reliability,
     "one_way": one_way,
     "priority": priority,
-    "home_floor": home_floor,
+    "recorded_run": recorded_run,
     "ppo_fleet": ppo_fleet,
 }
 
@@ -441,7 +457,7 @@ def main() -> None:
         # The recording ships with the website, so it is kept small.
         text = (
             json.dumps(result, separators=(",", ":"))
-            if name == "home_floor"
+            if name == "recorded_run"
             else json.dumps(result, indent=2)
         )
         (OUT_DIR / f"{name}.json").write_text(text + "\n", encoding="utf-8")
