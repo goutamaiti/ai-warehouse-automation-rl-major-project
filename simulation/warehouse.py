@@ -99,7 +99,7 @@ class Warehouse:
         # Docks are filled evenly along the wall, nose out into the floor.
         self.dock = [round(i * (len(floor.docks) - 1) / max(1, n - 1)) for i in range(n)]
         self.goal = np.array([floor.dock_goal(d) for d in self.dock])
-        self.pose = np.column_stack([self.goals[self.goal], np.full(n, -np.pi / 2)])
+        self.pose = np.column_stack([self.goals[self.goal], np.full(n, floor.dock_heading)])
         self.vel = np.zeros((n, 2))
         self.state = [DOCKED] * n
         self.held = np.ones(n, dtype=np.bool_)
@@ -122,7 +122,7 @@ class Warehouse:
         self.rng = np.array([setup.seed * 2654435761 + 1], dtype=np.uint64)
         self.order_rng = np.random.default_rng(setup.seed)
         self.people = np.zeros((setup.people, PERSON_COLUMNS))
-        place_people(self.no_go, self.pose, self.people, self.rng)
+        place_people(self.no_go, self.pose, self.people, self.rng, floor.walk)
         self.orders: list[Order] = []
         self.done: list[Order] = []
         self.station_counts = [0] * len(floor.stations)
@@ -150,7 +150,8 @@ class Warehouse:
     def _scan(self, first: bool = False) -> None:
         now = self.scan_now
         for i in range(self.n):
-            scan(self.solid, self.pose, i, self.people, spec.LIDAR_RANGE, self.rng, now[i])
+            scan(self.solid, self.pose, i, self.people, spec.LIDAR_RANGE, self.rng, now[i],
+                 self.floor.cell)
         if self.front_only:
             now[:, spec.RAYS // 4 + 1 : spec.RAYS - spec.RAYS // 4] = spec.LIDAR_RANGE
         if first:
@@ -242,7 +243,8 @@ class Warehouse:
         self.held = ~driving
         commands = self.driver.commands(self)
         limits = np.where(driving, self.speed_limit, 0.0)
-        move(self.solid, self.no_go, self.pose, self.vel, commands, limits, self.people, self.rng, self.contacts)
+        move(self.solid, self.no_go, self.pose, self.vel, commands, limits, self.people, self.rng, self.contacts,
+             self.floor.cell, self.floor.walk)
         self.driven += np.abs(self.vel[:, 0]) * spec.SCAN_PERIOD
         touching = self.contacts != CLEAR
         self.touch_count += touching & ~self.touching
@@ -390,13 +392,12 @@ class Warehouse:
         floor = self.floor
         return {
             "name": floor.name,
-            "grid": floor.grid.tolist(),
-            "picks": [
-                {"cell": list(cell), "at": [round(float(v), 2) for v in floor.goals[k]]}
-                for k, cell in enumerate(floor.picks)
-            ],
-            "stations": [list(cell) for cell in floor.stations],
-            "docks": [list(cell) for cell in floor.docks],
+            "width": round(floor.width, 3),
+            "height": round(floor.height, 3),
+            "picks": np.round(floor.picks, 2).tolist(),
+            "stations": np.round(floor.stations, 2).tolist(),
+            "docks": np.round(floor.docks, 2).tolist(),
+            "drawing": floor.drawing,
             "products": [PRODUCTS[p].to_dict() for p in PRODUCT_MIXES[self.setup.product_mix]],
             "robot": spec.spec(),
         }

@@ -12,7 +12,7 @@ by a classical planner. The site is one full-page 3D view of the floor.
 of warehouse robots as well as the classical dynamic window approach, seeing only what
 its own lidar sees, and where does each break down?
 
-Everything is software: no physical robot, and no comparison with a real warehouse.
+Everything is software: no physical robot, and no data from a working warehouse.
 
 ## Run it
 
@@ -54,6 +54,16 @@ A battery lasts hours, so the clock can run at real time or up to 40 times faste
 
 Sources, the power model and everything that is estimated are in
 [docs/simulation.md](docs/simulation.md).
+
+## The floors
+
+The main floor is a true-size slice, 194 × 55 m, of a real Amazon grocery warehouse in
+Fort Pierce, Florida. The walls, columns and truck doors are measured from the
+architect's plan in the city's public record. That plan leaves the inside blank, so the
+racks and aisles are estimated from standard pallet racking. Two smaller floors were
+drawn for this project; the drivers were trained and measured on those.
+
+![Dimensioned plan of the Fort Pierce floor](docs/images/fort_pierce_plan.svg)
 
 ## Results
 

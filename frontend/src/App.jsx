@@ -4,7 +4,7 @@ import DetailsPanel from './components/DetailsPanel';
 import OrderForm from './components/OrderForm';
 import SetupPanel from './components/SetupPanel';
 import Stage, { StageGuard } from './components/Stage';
-import { loadRecording, withSize } from './lib/recording';
+import { loadRecording } from './lib/recording';
 import { DRIVERS, FIRST_SETUP } from './lib/setup';
 import {
   addOrder, addRandomOrders, connect, skipAhead, startFloor, stopFloor, streamFloor, watchRobot,
@@ -155,7 +155,7 @@ export default function App() {
       setPlaying(false);
       const started = await startFloor(setup);
       showFloor();
-      setLive({ run: Date.now(), layout: withSize(started.layout), frame: started.frame, setup });
+      setLive({ run: Date.now(), layout: started.layout, frame: started.frame, setup });
       setPlaying(true);
       setOpen((now) => ({ ...now, setup: false }));
     });

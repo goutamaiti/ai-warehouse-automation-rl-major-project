@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
-import { CellType as CELL } from '../lib/cells';
-import { BELT_HEIGHT, WALL_HEIGHT, buildWarehouse, createTextures } from './building';
+import { BELT_HEIGHT, buildWarehouse, createTextures } from './building';
 import { TRAY, createKit, createProduct, createRobot, createWorker } from './models';
 import { Plate, robotPlate, signPlate } from './textures';
 
@@ -44,7 +43,7 @@ const FLOAT_HEIGHT = 0.62;
 const TRACK_STEP = 0.12;
 const TRACK_LENGTH = 160;
 const ROUTE_STEP = 0.22;
-const ROUTE_LENGTH = 420;
+const ROUTE_LENGTH = 1000;
 const SCAN_HEIGHT = 0.16;
 
 const ease = (t) => t * t * (3 - 2 * t);
@@ -83,7 +82,7 @@ export class WarehouseScene {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color();
-    this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 300);
+    this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 900);
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = !reducedMotion;
     this.controls.dampingFactor = 0.08;
@@ -117,10 +116,10 @@ export class WarehouseScene {
     const { width, height } = this.layout;
     this.sky = new THREE.HemisphereLight('#eaf3ff', '#7b746a', 1.6);
     this.sun = new THREE.DirectionalLight('#fff3dd', 2.6);
-    this.sun.position.set(width * 0.3, 32, height * 0.55);
-    this.sun.castShadow = true;
     const reach = Math.hypot(width, height) / 2 + 2;
-    Object.assign(this.sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 100 });
+    this.sun.position.set(width * 0.3, Math.max(32, reach), height * 0.55);
+    this.sun.castShadow = true;
+    Object.assign(this.sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 70 + reach * 2 });
     this.sun.shadow.mapSize.set(width > 30 ? 4096 : 2048, width > 30 ? 4096 : 2048);
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.03;
@@ -277,10 +276,9 @@ export class WarehouseScene {
     }
     const ground = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
     if (!ground) return;
-    const row = Math.floor(ground.z + this.layout.height / 2);
-    const col = Math.floor(ground.x + this.layout.width / 2);
-    const pick = this.layout.grid[row]?.[col] === CELL.PICK
-      ? this.layout.picks.findIndex(({ cell }) => cell[0] === row && cell[1] === col) : -1;
+    const pick = this.layout.picks.findIndex(([x, y]) => (
+      Math.abs(this.building.toX(x) - ground.x) < 0.5 && Math.abs(this.building.toZ(y) - ground.z) < 0.5
+    ));
     this.onPick?.(pick < 0 ? null : pick);
   }
 
@@ -320,7 +318,7 @@ export class WarehouseScene {
   setHighlight(pick) {
     this.cellRing.visible = pick !== null;
     if (pick === null) return;
-    const [x, y] = this.layout.picks[pick].at;
+    const [x, y] = this.layout.picks[pick];
     this.cellRing.position.set(this.building.toX(x), 0.022, this.building.toZ(y));
   }
 
@@ -343,6 +341,7 @@ export class WarehouseScene {
 
   setView(view, instantly = false) {
     this.view = view;
+    this.building.upper.visible = view === 'ride';
     this.controls.enabled = view !== 'ride';
     this.camera.fov = view === 'ride' ? 70 : 42;
     this.camera.updateProjectionMatrix();
@@ -375,13 +374,13 @@ export class WarehouseScene {
     const direction = new THREE.Vector3(
       Math.sin(turn) * Math.cos(tilt), Math.sin(tilt), Math.cos(turn) * Math.cos(tilt)
     );
-    const corners = [-1, 1].flatMap((x) => [-1, 1].flatMap((z) => [0, WALL_HEIGHT].map((y) => new THREE.Vector3((x * width) / 2, y, (z * height) / 2))));
+    const corners = [-1, 1].flatMap((x) => [-1, 1].flatMap((z) => [0, this.building.wallHeight].map((y) => new THREE.Vector3((x * width) / 2, y, (z * height) / 2))));
     const probe = this.camera.clone();
     probe.clearViewOffset();
     const target = new THREE.Vector3();
     // Far enough back that every corner starts out in front of the camera.
     let distance = Math.hypot(width, height) / 2 + 2;
-    for (; distance < 200; distance *= 1.03) {
+    for (; distance < 800; distance *= 1.03) {
       // Centre the floor between the panels, then see whether it fits.
       target.set(0, 0, 0);
       let low = 0;
@@ -504,7 +503,7 @@ export class WarehouseScene {
       if (this.orders.has(order.id)) continue;
       const { urgent } = order;
       const group = new THREE.Group();
-      const [x, y] = this.layout.picks[order.pickup].at;
+      const [x, y] = this.layout.picks[order.pickup];
       group.position.set(this.building.toX(x), 0, this.building.toZ(y));
       const ringMaterial = new THREE.MeshBasicMaterial({ color: PICKUP_GREEN, transparent: true, opacity: 0.95 });
       const columnMaterial = new THREE.MeshBasicMaterial({
@@ -601,7 +600,7 @@ export class WarehouseScene {
       }
       const { sprite } = mover.plate;
       const distance = this.camera.position.distanceTo(model.root.position);
-      const factor = THREE.MathUtils.clamp(distance / 17, 0.22, 2.6);
+      const factor = THREE.MathUtils.clamp(distance / 17, 0.22, this.layout.width > 100 ? 6 : 2.6);
       mover.plate.scaleTo(factor);
       sprite.position.copy(model.root.position);
       sprite.position.y = 0.42 + 0.25 * factor + (mover.robot.load_kg > 0 ? 0.2 : 0);
@@ -624,7 +623,7 @@ export class WarehouseScene {
     }
     if (moving && !this.reducedMotion) this.building.belt.offset.y -= dt * 0.9;
     for (const { plate } of this.building.stations) {
-      plate.scaleTo(THREE.MathUtils.clamp(this.camera.position.distanceTo(plate.sprite.position) / 24, 0.7, 2));
+      plate.scaleTo(THREE.MathUtils.clamp(this.camera.position.distanceTo(plate.sprite.position) / 24, 0.7, this.layout.width > 100 ? 3 : 2));
     }
     this.effects = this.effects.filter((effect) => {
       if (!effect.update((effect.age += dt))) return true;

@@ -1,8 +1,9 @@
 /** What a run can be set up with. The limits are the simulator's own. */
 
 export const FLOORS = [
-  { id: 'large', label: 'Large, 46 × 30 m', robots: 20, people: 12 },
-  { id: 'small', label: 'Small, 21 × 15 m', robots: 8, people: 4 },
+  { id: 'fort_pierce', label: 'Amazon, Fort Pierce, 194 × 55 m', robots: 18, people: 12 },
+  { id: 'large', label: 'Drawn, large, 46 × 30 m', robots: 20, people: 12 },
+  { id: 'small', label: 'Drawn, small, 21 × 15 m', robots: 8, people: 4 },
 ];
 
 export const DRIVERS = [
@@ -50,12 +51,12 @@ export const PRODUCT_MIXES = [
 ];
 
 export const FIRST_SETUP = {
-  floor: 'large',
+  floor: 'fort_pierce',
   driver: 'learned',
   vision: 360,
   speedLimit: 0.46,
-  robots: 10,
-  people: 6,
+  robots: 18,
+  people: 12,
   startBattery: 100,
   firstOrders: 10,
   orderEvery: 20,

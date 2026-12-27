@@ -1,8 +1,5 @@
 import recordingUrl from '../../../data/recorded_run.json?url';
 
-/** Adds the size of the floor, which the simulator leaves to its plan. */
-export const withSize = (layout) => ({ ...layout, height: layout.grid.length, width: layout.grid[0].length });
-
 /** The committed run (scripts/record_run.py), given back in the shape of the
  *  simulator's own frames so that one page draws both. */
 export async function loadRecording() {
@@ -19,5 +16,5 @@ export async function loadRecording() {
       robots: frame.robots.map((row) => Object.fromEntries(keys.map((key, i) => [key, row[i]]))),
     };
   });
-  return { setup, layout: withSize(layout), gap, length: full.length, frameAt: (i) => full[i] };
+  return { setup, layout, gap, length: full.length, frameAt: (i) => full[i] };
 }

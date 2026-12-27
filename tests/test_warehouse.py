@@ -5,7 +5,7 @@ import pytest
 
 from drivers import ClassicalDriver, LearnedDriver
 from simulation import robot
-from simulation.floors import CellType, get_floor
+from simulation.floors import get_floor
 from simulation.routes import FAR, distance, distance_maps, route
 from simulation.warehouse import HANDLING_S, OFF, Setup, SetupError, Warehouse
 
@@ -18,7 +18,7 @@ def run(warehouse, minutes):
     return warehouse
 
 
-@pytest.mark.parametrize("name", ["small", "large"])
+@pytest.mark.parametrize("name", ["small", "large", "fort_pierce"])
 def test_every_point_can_be_reached_from_every_other(name):
     floor, maps = get_floor(name), distance_maps(name)
     for field in maps:
@@ -31,8 +31,8 @@ def test_routes_stay_out_of_the_racking():
     points = route(maps[goal], floor.goals[goal], *floor.goals[-1])
     for (ax, ay), (bx, by) in zip(points, points[1:]):
         for t in np.linspace(0, 1, 20):
-            cell = floor.grid[int(ay + t * (by - ay)), int(ax + t * (bx - ax))]
-            assert cell not in (CellType.RACK, CellType.WALL)
+            blocked = floor.solid[int(ay + t * (by - ay)), int(ax + t * (bx - ax))]
+            assert not blocked
 
 
 @pytest.mark.parametrize("driver", DRIVERS)
@@ -106,3 +106,27 @@ def test_urgent_orders_go_first():
 def test_impossible_setups_are_refused(setup):
     with pytest.raises(SetupError):
         Warehouse(setup, ClassicalDriver())
+
+
+def test_the_real_floor_keeps_the_measurements_of_the_building():
+    floor, inch = get_floor("fort_pierce"), 0.0254
+    assert floor.width == pytest.approx((637 * 12 + 4) * inch)
+    columns = np.array(floor.drawing["columns"])
+    assert np.diff(np.unique(columns[:, 0])) == pytest.approx(14.63, abs=0.01)    # 48 ft
+    assert np.diff(np.unique(columns[:, 1])) == pytest.approx(18.26, abs=0.01)    # 59 ft 11 in
+    assert len(floor.drawing["north_doors"]) == 10 and len(floor.drawing["south_doors"]) == 12
+    # No column stands in an aisle: every one is in a rack or beyond the ends of them.
+    racks = np.array(floor.drawing["racks"])
+    for x, y in columns:
+        inside = (racks[:, 0] <= x) & (x <= racks[:, 2]) & (racks[:, 1] - 0.01 <= y) & (y <= racks[:, 3] + 0.01)
+        assert inside.any() or x < racks[:, 0].min() or x > racks[:, 2].max()
+
+
+def test_robots_and_people_stay_out_of_the_racking_of_the_real_floor():
+    warehouse = Warehouse(Setup(floor="fort_pierce", robots=18, people=12, order_every=5, seed=3), LearnedDriver())
+    floor = warehouse.floor
+    for _ in range(1500):
+        warehouse.tick()
+        for x, y in np.concatenate([warehouse.pose[:, :2], warehouse.people[:, :2]]):
+            assert not floor.solid[int(y / floor.cell), int(x / floor.cell)]
+    assert warehouse.done

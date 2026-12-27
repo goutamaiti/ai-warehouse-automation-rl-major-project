@@ -16,7 +16,7 @@
                 simulation/core.py     motion, contact, lidar, people
                 simulation/routes.py   distance to every goal from anywhere
                 simulation/robot.py    the robot's published figures
-                simulation/floors.py   the two floors
+                simulation/floors.py   the three floors
 ```
 
 | Concern | Where |
@@ -24,6 +24,7 @@
 | The robot's speed, battery, charging and lidar, with sources | `simulation/robot.py` |
 | Motion, contact, lidar and people, compiled with Numba | `simulation/core.py` |
 | Floor plans, pick points, stations, docks | `simulation/floors.py` |
+| The real Amazon building, measured and estimated figures | `simulation/fort_pierce.py`; drawn by `scripts/draw_plan.py` |
 | Map distances and the way to a goal | `simulation/routes.py` |
 | A running warehouse: orders, batteries, who does what | `simulation/warehouse.py` |
 | What a driver sees | `drivers/view.py` |

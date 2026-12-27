@@ -11,8 +11,9 @@ pose    (n, 3)  x, y, heading of each robot. Heading 0 points along +x and grows
 vel     (n, 2)  forward speed and turn rate now.
 command (n, 2)  forward speed and turn rate asked for.
 people  (p, 11) see the P_* columns.
-solid   (h, w)  1 where there is a wall or racking, one entry per square metre.
-no_go   (h, w)  True where people do not walk: solid cells, docks and stations.
+solid   (h, w)  1 where there is a wall or racking, in squares of ``cell`` metres.
+no_go   (h, w)  True where people do not walk: solid cells, docks and stations. On a
+                mesh of its own, ``walk`` metres (down, across) to a cell.
 """
 
 from __future__ import annotations
@@ -67,8 +68,9 @@ def random(state: np.ndarray) -> float:
 
 # --- sensing ------------------------------------------------------------------
 @njit(cache=True)
-def _ray(solid, x, y, dx, dy, limit):
+def _ray(solid, x, y, dx, dy, limit, cell):
     """Distance along one ray to the first wall or rack."""
+    x, y, reach = x / cell, y / cell, limit / cell
     row, col = int(y), int(x)
     step_c = 1 if dx > 0 else -1
     step_r = 1 if dy > 0 else -1
@@ -85,10 +87,10 @@ def _ray(solid, x, y, dx, dy, limit):
             distance = next_r
             next_r += per_r
             row += step_r
-        if distance >= limit:
+        if distance >= reach:
             return limit
         if solid[row, col]:
-            return distance
+            return distance * cell
 
 
 @njit(cache=True)
@@ -111,12 +113,12 @@ def _shade(out, x, y, heading, ox, oy, radius):
 
 
 @njit(cache=True)
-def scan(solid, pose, i, people, limit, rng, out):
+def scan(solid, pose, i, people, limit, rng, out, cell=1.0):
     """One lidar scan from robot ``i``. Ray k points k * 2 degrees from its nose."""
     x, y, heading = pose[i]
     for k in range(RAYS):
         angle = heading + k * 2 * math.pi / RAYS
-        out[k] = _ray(solid, x, y, math.cos(angle), math.sin(angle), limit)
+        out[k] = _ray(solid, x, y, math.cos(angle), math.sin(angle), limit, cell)
     for j in range(pose.shape[0]):
         if j != i:
             _shade(out, x, y, heading, pose[j, 0], pose[j, 1], RADIUS)
@@ -129,26 +131,28 @@ def scan(solid, pose, i, people, limit, rng, out):
 
 # --- robots -------------------------------------------------------------------
 @njit(cache=True)
-def rack_gap(solid, x, y):
-    """Distance from a point to the nearest wall or rack, looking one cell around."""
-    row, col = int(y), int(x)
+def rack_gap(solid, x, y, cell=1.0):
+    """Distance from a point to the nearest wall or rack. Right up to 0.4 m; if
+    nothing is found that near it may be more than the truth, and is 2 at most."""
+    row, col = int(y / cell), int(x / cell)
+    around = math.ceil(0.4 / cell)
     best = 2.0
-    for r in range(row - 1, row + 2):
-        for c in range(col - 1, col + 2):
+    for r in range(row - around, row + around + 1):
+        for c in range(col - around, col + around + 1):
             if r < 0 or c < 0 or r >= solid.shape[0] or c >= solid.shape[1] or solid[r, c]:
-                dx = max(c - x, 0.0, x - c - 1)
-                dy = max(r - y, 0.0, y - r - 1)
+                dx = max(c * cell - x, 0.0, x - (c + 1) * cell)
+                dy = max(r * cell - y, 0.0, y - (r + 1) * cell)
                 best = min(best, math.sqrt(dx * dx + dy * dy))
     return best
 
 
 @njit(cache=True)
-def _contact(solid, pose, i, people, x, y):
+def _contact(solid, pose, i, people, x, y, cell):
     """What robot ``i`` would push into by moving to (x, y). Moving away from
     something it already touches is always allowed."""
     ox, oy = pose[i, 0], pose[i, 1]
-    gap = rack_gap(solid, x, y)
-    if gap < RADIUS and gap < rack_gap(solid, ox, oy):
+    gap = rack_gap(solid, x, y, cell)
+    if gap < RADIUS and gap < rack_gap(solid, ox, oy, cell):
         return HIT_RACK
     for j in range(pose.shape[0]):
         if j == i:
@@ -174,7 +178,7 @@ def _towards(now, wanted, most):
 
 
 @njit(cache=True)
-def move(solid, no_go, pose, vel, command, limits, people, rng, contacts):
+def move(solid, no_go, pose, vel, command, limits, people, rng, contacts, cell=1.0, walk=(1.0, 1.0)):
     """Drive every robot and walk every person for one scan period.
 
     ``limits`` is each robot's speed limit. A robot held in place (loading, or out
@@ -198,7 +202,7 @@ def move(solid, no_go, pose, vel, command, limits, people, rng, contacts):
             heading = pose[i, 2] + w * DT / 2
             x = pose[i, 0] + v * math.cos(heading) * DT
             y = pose[i, 1] + v * math.sin(heading) * DT
-            hit = _contact(solid, pose, i, people, x, y) if v != 0.0 else CLEAR
+            hit = _contact(solid, pose, i, people, x, y, cell) if v != 0.0 else CLEAR
             if hit == CLEAR:
                 pose[i, 0] = x
                 pose[i, 1] = y
@@ -210,15 +214,18 @@ def move(solid, no_go, pose, vel, command, limits, people, rng, contacts):
             vel[i, 0] = v
             vel[i, 1] = w
         for j in range(people.shape[0]):
-            _walk(no_go, pose, people, j, rng)
+            _walk(no_go, pose, people, j, rng, walk)
 
 
 # --- people -------------------------------------------------------------------
 @njit(cache=True)
-def _person_target(person):
+def _person_target(person, walk):
     """Where the person is walking to: the next cell, on the right of the aisle."""
     dr, dc = person[P_DR], person[P_DC]
-    return person[P_COL] + 0.5 - dr * PERSON_SIDE, person[P_ROW] + 0.5 + dc * PERSON_SIDE
+    return (
+        (person[P_COL] + 0.5) * walk[1] - dr * PERSON_SIDE,
+        (person[P_ROW] + 0.5) * walk[0] + dc * PERSON_SIDE,
+    )
 
 
 @njit(cache=True)
@@ -251,10 +258,10 @@ def _choose_way(no_go, person, rng, back):
 
 
 @njit(cache=True)
-def _walk(no_go, pose, people, j, rng):
+def _walk(no_go, pose, people, j, rng, walk):
     """One substep of one person. People see robots and stop for them."""
     person = people[j]
-    tx, ty = _person_target(person)
+    tx, ty = _person_target(person, walk)
     dx, dy = tx - person[P_X], ty - person[P_Y]
     left = math.sqrt(dx * dx + dy * dy)
     stride = person[P_SPEED] * DT
@@ -298,13 +305,13 @@ def _walk(no_go, pose, people, j, rng):
     if person[P_WAIT] > PERSON_PATIENCE * (0.5 + random(rng)):
         person[P_WAIT] = 0.0
         # Head for a neighbour of the cell the person is standing in.
-        person[P_ROW] = math.floor(person[P_Y])
-        person[P_COL] = math.floor(person[P_X])
+        person[P_ROW] = math.floor(person[P_Y] / walk[0])
+        person[P_COL] = math.floor(person[P_X] / walk[1])
         _choose_way(no_go, person, rng, True)
 
 
 @njit(cache=True)
-def place_people(no_go, pose, people, rng):
+def place_people(no_go, pose, people, rng, walk=(1.0, 1.0)):
     """Put every person in a free cell, away from the robots."""
     h, w = no_go.shape
     for j in range(people.shape[0]):
@@ -313,7 +320,7 @@ def place_people(no_go, pose, people, rng):
             row, col = int(random(rng) * h), int(random(rng) * w)
             if no_go[row, col]:
                 continue
-            x, y = col + 0.5, row + 0.5
+            x, y = (col + 0.5) * walk[1], (row + 0.5) * walk[0]
             near = False
             for i in range(pose.shape[0]):
                 near |= (pose[i, 0] - x) ** 2 + (pose[i, 1] - y) ** 2 < 1.0

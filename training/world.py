@@ -190,7 +190,7 @@ class TrainingWorld(VecEnv):
         rng = np.random.default_rng(seed)
         names = ["small", "large"]
         built = [get_floor(name) for name in names]
-        shape = built[1].grid.shape
+        shape = built[1].solid.shape
         kind = (np.arange(floors) >= round(floors * small_share)).astype(int)
         self.kind = kind
         maps = [distance_maps(name) for name in names]

@@ -52,13 +52,60 @@ These are not published. State them as assumptions when using results.
 A Roomba vacuum gets a shorter runtime from a battery like this one, because
 suction and brushes use power that this robot does not spend.
 
+## The floors
+
+| Floor | What it is | Size |
+|---|---|---|
+| `fort_pierce` | A true-size slice of a real Amazon warehouse | 194.3 × 54.8 m |
+| `large`, `small` | Drawn for this project; the drivers were trained and measured on these | 46 × 30 m, 21 × 15 m |
+
+### Amazon HFL1, Fort Pierce, Florida
+
+A refrigerated grocery warehouse of 1,070,080 sq ft. The simulator holds the full
+depth of the building and three of its column bays. It is a slice because a robot at
+0.46 m/s would need 18 minutes just to cross the whole length.
+
+![Dimensioned plan of the building and the slice](images/fort_pierce_plan.svg)
+
+**Measured** on the [architect's floor plan][plan] (RSP Architects, sheet A1.01,
+22 December 2025), or taken from the [city staff's presentation][staff] (13 April 2026):
+
+| | |
+|---|---|
+| Building | 1,679 ft × 637 ft 4 in (511.8 × 194.3 m), 56 ft 6 in high |
+| Columns | 59 ft 11 in × 48 ft apart; 78 ft in the end bays |
+| Truck doors | 99 on the north side, 77 on the south, 8 ft 6 in wide, 13 ft apart within a group |
+| In the slice | 10 north doors and 12 south doors, each where the plan has it |
+
+**Estimated**, because the published plan leaves the inside of the building blank:
+
+| | |
+|---|---|
+| Racking | Standard pallet racks, 8 ft 8 in for two back to back ([sizes][racks]), three double rows to a column bay |
+| Aisles | 11 ft 4 in (3.45 m), what is left between those racks |
+| Cross aisles | 12 ft, between blocks of 148 ft 9 in |
+| Levels | Six, 5 ft apart |
+| Work areas | Goods in at the north, orders out at the south; pick points, packing stations, chargers and conveyors placed by us |
+
+Racks are kept on a grid of 4 inches, so a rack edge can be up to 2 inches off. Doors,
+columns, stations and robots are not rounded. All of it is in
+[`simulation/fort_pierce.py`](../simulation/fort_pierce.py); the plan is drawn from
+the same numbers by `python scripts/draw_plan.py`.
+
+This is a real building with an assumed inside, not a copy of how Amazon runs it. The
+real one is refrigerated and moves pallets, which a robot that carries 9 kg cannot.
+
+[plan]: https://public.destinyhosted.com/fortpdocs/2026/TRC/20260219_4609/28086_Floor_Plan.pdf
+[staff]: https://public.destinyhosted.com/fortpdocs/2026/CPB/20260413_4577/28539_PZSITE2026-00001_-_PB_Staff_Presentation,_04-13-26.pdf
+[racks]: https://handyequip.com/resources/warehouse-layout-guide/
+
 ## Movement and contact
 
 A robot has a position and a heading, both continuous. Its driver asks for a forward
 speed and a turn rate; the wheels follow within their acceleration. Neither wheel can
 pass 0.46 m/s, so a robot slows down to turn. Motion is computed 20 times a second.
 If a robot runs into racking, another robot or a person, its bumper stops it there
-and one bump is counted. Aisles are 1 m wide, so two robots can pass with about
+and one bump is counted. Aisles on the drawn floors are 1 m wide, so two robots can pass with about
 30 cm to spare in total.
 
 Wheel slip, uneven floor and errors in the robot's estimate of its own position are
@@ -113,7 +160,8 @@ Reward for each fifth of a second (`training/world.py`):
 
 ## Limits
 
-* The learned driver was trained on the two floors it is tested on. The seeds,
-  orders and people differ, but a floor of another shape has not been tried.
+* The learned driver was trained on the two drawn floors, and all results are from
+  those. The seeds, orders and people differ. It drives the Fort Pierce floor without
+  further training, but its results there have not been measured.
 * The map and the robot's own position are exact.
 * No result here was measured on a real robot.
