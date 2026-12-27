@@ -1,46 +1,47 @@
-/** What a run can be set up with, and which choices do not go together. */
+/** What a run can be set up with. The limits are the simulator's own. */
 
 export const FLOORS = [
-  { id: 'rmfs', label: 'Large, 46 × 30' },
-  { id: 'default', label: 'Small, 21 × 15' },
+  { id: 'fort_pierce', label: 'Amazon, Fort Pierce, 194 × 55 m', robots: 18, people: 12 },
+  { id: 'large', label: 'Drawn, large, 46 × 30 m', robots: 20, people: 12 },
+  { id: 'small', label: 'Drawn, small, 21 × 15 m', robots: 8, people: 4 },
 ];
 
 export const DRIVERS = [
   {
+    id: 'learned',
+    label: 'Learned (RL)',
+    note: 'One trained network, shared by every robot, turns what the lidar sees into wheel speeds five times a second.',
+  },
+  {
+    id: 'classical',
+    label: 'Classical (DWA)',
+    note: 'Tries out arcs the wheels could follow five times a second and takes the best one that hits nothing.',
+  },
+  {
     id: 'astar',
-    label: 'A* route planner',
-    note: 'Plans a shortest route for each robot, and plans again when the way is blocked.',
-  },
-  {
-    id: 'marl',
-    label: 'Multi-agent RL',
-    note: 'One policy, trained with every robot together, chooses each move. Fixed rules assign orders and goals.',
-  },
-  {
-    id: 'ppo',
-    label: 'Single-agent PPO',
-    note: 'Trained with one robot, so it sees the others only as moving obstacles and can jam. Fixed rules assign orders and drive charging trips.',
+    label: 'Classical (A*)',
+    note: 'Plans the shortest path round everything the lidar sees with A* five times a second, and steers along it.',
   },
 ];
 
-/** Each set of battery rules, and what it starts the other settings from. */
-export const RULES = [
-  { id: 'default', label: 'Standard', traffic: 0, startBattery: 100 },
-  { id: 'dynamic_obstacles', label: 'Standard, moving traffic', traffic: 8, startBattery: 100 },
-  // Each tight battery is sized for one floor. The small floor's covers 67 moves,
-  // about one round trip on the large floor, so robots there run flat.
-  { id: 'battery_large_floor', label: 'Tight', floor: 'rmfs', traffic: 0, startBattery: 45 },
-  { id: 'battery_tuned', label: 'Tight', floor: 'default', traffic: 0, startBattery: 45 },
+export const VISIONS = [
+  { id: 360, label: 'All round, 360°' },
+  { id: 180, label: 'Front only, 180°' },
+];
+
+export const SPEED_LIMITS = [
+  { id: 0.46, label: 'Full, 0.46 m/s' },
+  { id: 0.306, label: 'Safe, 0.31 m/s' },
 ];
 
 export const ORDER_FLOWS = [
   { id: 0, label: 'None' },
-  { id: 20, label: 'Every 20 steps' },
-  { id: 12, label: 'Every 12 steps' },
-  { id: 6, label: 'Every 6 steps' },
+  { id: 60, label: 'Every minute' },
+  { id: 20, label: 'Every 20 seconds' },
+  { id: 10, label: 'Every 10 seconds' },
 ];
 
-export const FIRST_ORDERS = [0, 5, 20, 40].map((id) => ({ id, label: id ? String(id) : 'None' }));
+export const FIRST_ORDERS = [0, 5, 10, 20].map((id) => ({ id, label: id ? String(id) : 'None' }));
 
 export const URGENT_SHARES = [
   { id: 0, label: 'None' },
@@ -49,53 +50,30 @@ export const URGENT_SHARES = [
 ];
 
 export const PRODUCT_MIXES = [
-  { id: 'mixed', label: 'Mixed, 1 to 20 kg' },
-  { id: 'light', label: 'Light, 1 to 3 kg' },
-  { id: 'heavy', label: 'Heavy, 9 to 20 kg' },
+  { id: 'mixed', label: 'Mixed, 1 to 9 kg' },
+  { id: 'light', label: 'Light, 1 to 2 kg' },
+  { id: 'heavy', label: 'Heavy, 6 to 9 kg' },
 ];
 
-/** The most people and forklifts offered. In 800-step trials with the route
- *  planner no floor jammed at these numbers; at 20 on the small floor one did. */
-export const TRAFFIC_LIMIT = { default: 12, rmfs: 25 };
-
-/** The most robots the trained team was tested with on each floor. */
-const TEAM_LIMIT = { default: 8, rmfs: 20 };
-
-export const robotLimit = ({ driver, floor }) => (driver === 'marl' ? TEAM_LIMIT[floor] : undefined);
-
-/** Single-agent PPO has only seen the small floor, and runs flat on a tight battery. */
-export const driverFits = (driver, floor) => driver !== 'ppo' || floor === 'default';
-export const rulesFit = (rules, { floor, driver }) =>
-  (!rules.floor || rules.floor === floor) && (driver !== 'ppo' || !rules.floor);
-
 export const FIRST_SETUP = {
-  floor: 'rmfs',
-  driver: 'astar',
-  rules: 'battery_large_floor',
-  robots: 10,
-  traffic: 8,
-  startBattery: 45,
-  firstOrders: 20,
-  orderEvery: 12,
+  floor: 'fort_pierce',
+  driver: 'learned',
+  vision: 360,
+  speedLimit: 0.46,
+  robots: 18,
+  people: 12,
+  startBattery: 100,
+  firstOrders: 10,
+  orderEvery: 20,
   urgentShare: 0.2,
   productMix: 'mixed',
 };
 
-/** Applies one change, then moves anything it rules out to the nearest choice. */
+/** Applies one change, and keeps the numbers within what the floor holds. */
 export function changeSetup(setup, change) {
   const next = { ...setup, ...change };
-  if (!driverFits(next.driver, next.floor)) next.driver = 'astar';
-  const chosen = RULES.find((rules) => rules.id === next.rules);
-  if (!rulesFit(chosen, next)) {
-    const same = RULES.find((rules) => rules.label === chosen.label && rulesFit(rules, next));
-    next.rules = (same ?? RULES[0]).id;
-  }
-  if (next.rules !== setup.rules) {
-    const { traffic, startBattery } = RULES.find((rules) => rules.id === next.rules);
-    Object.assign(next, { traffic, startBattery });
-  }
-  next.traffic = Math.min(next.traffic, TRAFFIC_LIMIT[next.floor]);
-  const limit = robotLimit(next);
-  if (limit && next.robots > limit) next.robots = limit;
+  const floor = FLOORS.find(({ id }) => id === next.floor);
+  if (next.robots > floor.robots) next.robots = floor.robots;
+  if (next.people > floor.people) next.people = floor.people;
   return next;
 }

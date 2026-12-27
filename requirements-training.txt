@@ -1,0 +1,5 @@
+# Only for training new drivers: python -m training.train
+-r requirements.txt
+gymnasium>=0.29
+stable-baselines3>=2.3      # PPO
+torch>=2.2

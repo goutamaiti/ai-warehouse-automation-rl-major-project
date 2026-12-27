@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "warehouse-rl"
-version = "0.1.0"
+version = "1.0.0"
 description = "AI-Based Warehouse Automation System Using Reinforcement Learning for Intelligent Robot Navigation"
 requires-python = ">=3.10"
 
 [tool.setuptools]
-packages = ["simulation", "environment", "rl_agent", "baselines", "analytics", "backend"]
+packages = ["simulation", "drivers", "training", "backend"]
 
 [tool.pytest.ini_options]
 # The project is run from the repository root without being installed, so the

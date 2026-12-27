@@ -1,217 +1,132 @@
-"""Tests for the static layout: geometry, semantics and validation."""
-
-from __future__ import annotations
+"""Orders, batteries and docks on a running floor."""
 
 import numpy as np
 import pytest
 
-from simulation.config import LayoutConfig
-from simulation.navigation import bfs_distance_field, reachable_cells
-from simulation.warehouse import CellType, WarehouseLayout, build_layout, validate_layout
+from drivers import AStarDriver, ClassicalDriver, LearnedDriver
+from simulation import robot
+from simulation.floors import get_floor
+from simulation.routes import FAR, distance, distance_maps, route
+from simulation.warehouse import HANDLING_S, OFF, Setup, SetupError, Warehouse
+
+DRIVERS = [LearnedDriver, ClassicalDriver, AStarDriver]
 
 
-def test_layout_has_requested_dimensions_and_closed_walls():
-    config = LayoutConfig()
-    layout = build_layout(config)
-    assert layout.shape == (config.height, config.width)
-    assert (layout.grid[0, :] == CellType.WALL).all()
-    assert (layout.grid[-1, :] == CellType.WALL).all()
-    assert (layout.grid[:, 0] == CellType.WALL).all()
-    assert (layout.grid[:, -1] == CellType.WALL).all()
+def run(warehouse, minutes):
+    for _ in range(round(minutes * 300)):
+        warehouse.tick()
+    return warehouse
 
 
-def test_points_of_interest_are_walkable_and_distinct():
-    layout = build_layout(LayoutConfig())
-    points = layout.storage_points + layout.packing_stations + layout.charging_stations
-    assert len(points) == len(set(points)), "a cell was assigned two roles"
-    assert all(layout.is_walkable(point) for point in points)
-    assert len(layout.storage_points) > 0
-    assert len(layout.packing_stations) == LayoutConfig().n_packing_stations
-    assert len(layout.charging_stations) == LayoutConfig().n_charging_stations
+@pytest.mark.parametrize("name", ["small", "large", "fort_pierce"])
+def test_every_point_can_be_reached_from_every_other(name):
+    floor, maps = get_floor(name), distance_maps(name)
+    for field in maps:
+        assert max(distance(field, x, y) for x, y in floor.goals) < FAR
 
 
-def test_every_point_of_interest_is_mutually_reachable():
-    layout = build_layout(LayoutConfig())
-    connected = reachable_cells(layout.walkable_mask(), layout.charging_stations[0])
-    points = layout.storage_points + layout.packing_stations + layout.charging_stations
-    assert set(points).issubset(connected)
+def test_routes_stay_out_of_the_racking():
+    floor, maps = get_floor("large"), distance_maps("large")
+    goal = 40
+    points = route(maps[goal], floor.goals[goal], *floor.goals[-1])
+    for (ax, ay), (bx, by) in zip(points, points[1:]):
+        for t in np.linspace(0, 1, 20):
+            blocked = floor.solid[int(ay + t * (by - ay)), int(ax + t * (bx - ax))]
+            assert not blocked
 
 
-def test_storage_points_touch_a_shelf():
-    layout = build_layout(LayoutConfig())
-    for row, col in layout.storage_points:
-        neighbours = [
-            layout.grid[row + dr, col + dc]
-            for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1))
-            if 0 <= row + dr < layout.height and 0 <= col + dc < layout.width
-        ]
-        assert CellType.SHELF in neighbours
+@pytest.mark.parametrize("driver", DRIVERS)
+@pytest.mark.parametrize("vision", [360, 180])
+def test_a_lone_robot_delivers(driver, vision):
+    warehouse = Warehouse(Setup(robots=1, people=0, vision=vision), driver())
+    order = warehouse.add_order(120, 3, "books")
+    run(warehouse, 6)
+    assert order.status == "delivered"
+    assert warehouse.state[0] in ("to_dock", "docked")
 
 
-@pytest.mark.parametrize(
-    "config",
-    [
-        LayoutConfig(width=31, height=21, shelf_block_height=3),
-        LayoutConfig(width=15, height=11, n_packing_stations=1),
-        LayoutConfig(width=25, height=17, aisle_width=2),
-    ],
-)
-def test_alternative_layouts_are_valid(config: LayoutConfig):
-    validate_layout(build_layout(config))
+def test_a_trip_takes_as_long_as_the_robots_speed_says():
+    warehouse = Warehouse(Setup(robots=1, people=0), LearnedDriver())
+    order = warehouse.add_order(120, 3, "books")
+    while order.delivered is None:
+        warehouse.tick()
+    pace = warehouse.driven[0] / (order.delivered - 2 * HANDLING_S)
+    assert 0.6 * robot.MAX_SPEED < pace <= robot.MAX_SPEED
 
 
-def test_too_small_layout_is_rejected():
-    with pytest.raises(ValueError):
-        build_layout(LayoutConfig(width=5, height=5))
+@pytest.mark.parametrize("driver", DRIVERS)
+def test_a_busy_floor_keeps_working_and_robots_never_overlap(driver):
+    warehouse = Warehouse(Setup(floor="small", robots=8, people=4, order_every=10, seed=5), driver())
+    for _ in range(10 * 300):
+        warehouse.tick()
+        x = warehouse.pose[:, :2]
+        gaps = np.linalg.norm(x[:, None] - x[None], axis=2) + 9 * np.eye(warehouse.n)
+        assert gaps.min() >= 2 * robot.RADIUS - 1e-6
+    assert len(warehouse.done) > 10
 
 
-def test_validation_catches_a_sealed_off_station():
-    layout = build_layout(LayoutConfig())
-    grid = layout.grid.copy()
-    station = layout.packing_stations[-1]
-    # Wall in every neighbour of the station: it becomes an island.
-    for d_row, d_col in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-        grid[station[0] + d_row, station[1] + d_col] = int(CellType.WALL)
-    sealed = WarehouseLayout(
-        grid=grid,
-        storage_points=layout.storage_points,
-        packing_stations=layout.packing_stations,
-        charging_stations=layout.charging_stations,
-    )
-    with pytest.raises(ValueError, match="unreachable"):
-        validate_layout(sealed)
+def test_the_same_setup_gives_the_same_run():
+    setup = Setup(floor="small", robots=4, people=2, order_every=15, seed=11)
+    first, second = (run(Warehouse(setup, LearnedDriver()), 3).frame() for _ in range(2))
+    assert first == second
 
 
-def test_distance_field_matches_manual_bfs_on_a_tiny_grid():
-    walkable = np.array(
-        [
-            [True, True, True],
-            [False, False, True],
-            [True, True, True],
-        ]
-    )
-    field = bfs_distance_field(walkable, (0, 0))
-    assert field[0, 0] == 0
-    assert field[0, 2] == 2
-    assert field[2, 0] == 6  # forced detour around the wall row
-    assert field[1, 0] == -1  # blocked cell stays unreachable
+def test_a_low_robot_charges_instead_of_taking_an_order():
+    warehouse = Warehouse(Setup(robots=1, people=0, start_battery=11), LearnedDriver())
+    order = warehouse.add_order(200, 0, "water")
+    run(warehouse, 5)
+    assert order.status == "waiting"
+    assert warehouse.battery[0] == pytest.approx(0.11 + 300 * robot.charge_rate(0.11), abs=1e-3)
+    # 80% is reached after about an hour and a half, and then it goes.
+    run(warehouse, 105)
+    assert order.status != "waiting"
 
 
-def test_layout_serialises_to_json_friendly_types():
-    payload = build_layout(LayoutConfig()).to_dict()
-    assert payload["height"] and payload["width"]
-    assert isinstance(payload["grid"][0][0], int)
-    assert payload["legend"]["charging"] == int(CellType.CHARGING)
+def test_an_empty_robot_stops_and_its_order_goes_back():
+    warehouse = Warehouse(Setup(robots=1, people=0), LearnedDriver())
+    order = warehouse.add_order(120, 3, "books")
+    run(warehouse, 0.5)
+    warehouse.battery[0] = 0.0201
+    run(warehouse, 1)
+    assert warehouse.state[0] == OFF and order.status == "waiting"
+    assert warehouse.finished
 
 
-# --- layout_from_grid: hand-made warehouses -----------
-
-from simulation.warehouse import layout_from_grid
-
-
-def _small_valid_grid() -> list[list[int]]:
-    # 7x9, border walls, one shelf, one storage cell facing it, one packing
-    # station and one charging station, all mutually reachable.
-    W, K = int(CellType.WALL), int(CellType.EMPTY)
-    S, T, P, C = int(CellType.SHELF), int(CellType.STORAGE), int(CellType.PACKING), int(CellType.CHARGING)
-    grid = [
-        [W, W, W, W, W, W, W, W, W],
-        [W, K, K, K, K, K, K, K, W],
-        [W, K, S, S, K, K, K, K, W],
-        [W, K, T, K, K, K, K, K, W],
-        [W, K, K, K, K, K, K, K, W],
-        [W, P, K, K, K, K, K, C, W],
-        [W, W, W, W, W, W, W, W, W],
-    ]
-    return grid
+def test_urgent_orders_go_first():
+    warehouse = Warehouse(Setup(robots=1, people=0), LearnedDriver())
+    normal = warehouse.add_order(5, 0, "books")
+    urgent = warehouse.add_order(200, 0, "books", urgent=True)
+    warehouse.tick()
+    assert (urgent.status, normal.status) == ("assigned", "waiting")
 
 
-def test_layout_from_grid_accepts_a_valid_hand_drawn_warehouse():
-    layout = layout_from_grid(_small_valid_grid())
-    assert layout.storage_points == ((3, 2),)
-    assert layout.packing_stations == ((5, 1),)
-    assert layout.charging_stations == ((5, 7),)
+@pytest.mark.parametrize("setup", [
+    Setup(robots=21), Setup(floor="small", robots=9), Setup(floor="moon"), Setup(vision=90), Setup(speed_limit=2.0),
+])
+def test_impossible_setups_are_refused(setup):
+    with pytest.raises(SetupError):
+        Warehouse(setup, ClassicalDriver())
 
 
-def test_layout_from_grid_rejects_unknown_cell_values():
-    grid = _small_valid_grid()
-    grid[1][1] = 99
-    with pytest.raises(ValueError, match="unknown cell values"):
-        layout_from_grid(grid)
+def test_the_real_floor_keeps_the_measurements_of_the_building():
+    floor, inch = get_floor("fort_pierce"), 0.0254
+    assert floor.width == pytest.approx((637 * 12 + 4) * inch)
+    columns = np.array(floor.drawing["columns"])
+    assert np.diff(np.unique(columns[:, 0])) == pytest.approx(14.63, abs=0.01)    # 48 ft
+    assert np.diff(np.unique(columns[:, 1])) == pytest.approx(18.26, abs=0.01)    # 59 ft 11 in
+    assert len(floor.drawing["north_doors"]) == 10 and len(floor.drawing["south_doors"]) == 12
+    # No column stands in an aisle: every one is in a rack or beyond the ends of them.
+    racks = np.array(floor.drawing["racks"])
+    for x, y in columns:
+        inside = (racks[:, 0] <= x) & (x <= racks[:, 2]) & (racks[:, 1] - 0.01 <= y) & (y <= racks[:, 3] + 0.01)
+        assert inside.any() or x < racks[:, 0].min() or x > racks[:, 2].max()
 
 
-def test_layout_from_grid_rejects_ragged_rows():
-    grid = _small_valid_grid()
-    grid[2] = grid[2][:-1]
-    with pytest.raises(ValueError):
-        layout_from_grid(grid)
-
-
-@pytest.mark.parametrize(
-    "remove_type,message",
-    [
-        (int(CellType.STORAGE), "storage point"),
-        (int(CellType.PACKING), "packing station"),
-        (int(CellType.CHARGING), "charging station"),
-    ],
-)
-def test_layout_from_grid_requires_every_point_type(remove_type, message):
-    grid = _small_valid_grid()
-    grid = [[int(CellType.EMPTY) if cell == remove_type else cell for cell in row] for row in grid]
-    with pytest.raises(ValueError, match=message):
-        layout_from_grid(grid)
-
-
-def test_layout_from_grid_rejects_an_unreachable_station():
-    grid = _small_valid_grid()
-    # Wall off the charging station on all four sides.
-    for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-        grid[5 + dr][7 + dc] = int(CellType.WALL)
-    with pytest.raises(ValueError, match="unreachable"):
-        layout_from_grid(grid)
-
-
-def test_layout_from_grid_rejects_too_small_a_grid():
-    with pytest.raises(ValueError):
-        layout_from_grid([[0] * 4] * 4)
-
-
-def test_layout_from_grid_rejects_an_oversized_grid():
-    from simulation.warehouse import MAX_CUSTOM_SIZE
-
-    with pytest.raises(ValueError):
-        layout_from_grid([[0] * (MAX_CUSTOM_SIZE + 1)] * (MAX_CUSTOM_SIZE + 1))
-
-
-def test_shelf_forces_a_detour_in_a_custom_hand_drawn_layout():
-    """End-to-end proof that a user-painted shelf blocks the robot: A* must
-    route around it and the driven path never lands on a shelf cell. Mirrors
-    the equivalent check in frontend/src/lib/grid.js so both implementations
-    agree on the same guarantee.
-    """
-    from baselines.astar import astar
-    from simulation.engine import Action, WarehouseSimulation
-    from simulation.config import ScenarioConfig
-
-    W, K = int(CellType.WALL), int(CellType.EMPTY)
-    S, T, P, C = int(CellType.SHELF), int(CellType.STORAGE), int(CellType.PACKING), int(CellType.CHARGING)
-    grid = [
-        [W, W, W, W, W, W, W],
-        [W, C, K, S, K, T, W],
-        [W, K, K, S, K, K, W],
-        [W, K, K, K, K, K, W],
-        [W, P, K, K, K, K, W],
-        [W, W, W, W, W, W, W],
-    ]
-    layout = layout_from_grid(grid)
-
-    plan = astar(~layout.walkable_mask(), (1, 1), (1, 5))
-    assert plan.found
-    assert all(layout.cell(cell) is not CellType.SHELF for cell in plan.path)
-
-    sim = WarehouseSimulation(ScenarioConfig(max_steps=200), layout=layout)
-    outcome = sim.step(Action.RIGHT)  # straight into the shelf at (1, 3)... via (1,2) first
-    assert sim.robot.position == (1, 2)  # one free cell before the shelf
-    outcome = sim.step(Action.RIGHT)
-    assert outcome.blocked_by_static
-    assert sim.robot.position == (1, 2)
+def test_robots_and_people_stay_out_of_the_racking_of_the_real_floor():
+    warehouse = Warehouse(Setup(floor="fort_pierce", robots=18, people=12, order_every=5, seed=3), LearnedDriver())
+    floor = warehouse.floor
+    for _ in range(1500):
+        warehouse.tick()
+        for x, y in np.concatenate([warehouse.pose[:, :2], warehouse.people[:, :2]]):
+            assert not floor.solid[int(y / floor.cell), int(x / floor.cell)]
+    assert warehouse.done

@@ -1,18 +1,25 @@
 import { useState } from 'react';
 
 /** An order from the pick point that was just clicked. */
-export default function OrderForm({ cell, stations, busy, onAdd, onClose }) {
+export default function OrderForm({ pick, stations, products, busy, onAdd, onClose }) {
   const [station, setStation] = useState(0);
-  const [priority, setPriority] = useState('normal');
+  const [product, setProduct] = useState(products[0].id);
+  const [urgent, setUrgent] = useState(false);
   return (
     <form
       className="panel order-form"
       onSubmit={(event) => {
         event.preventDefault();
-        onAdd({ pickup: cell, dropoff: stations[station], priority });
+        onAdd({ pickup: pick, station, product, urgent });
       }}
     >
-      <strong>Pick point, row {cell[0]}, column {cell[1]}</strong>
+      <strong>Pick point {pick + 1}</strong>
+      <label>
+        <span>Product</span>
+        <select value={product} onChange={(event) => setProduct(event.target.value)}>
+          {products.map(({ id, label, weight_kg: kg }) => <option key={id} value={id}>{label}, {kg} kg</option>)}
+        </select>
+      </label>
       <label>
         <span>Deliver to</span>
         <select value={station} onChange={(event) => setStation(Number(event.target.value))}>
@@ -21,7 +28,7 @@ export default function OrderForm({ cell, stations, busy, onAdd, onClose }) {
       </label>
       <label>
         <span>Priority</span>
-        <select value={priority} onChange={(event) => setPriority(event.target.value)}>
+        <select value={urgent ? 'urgent' : 'normal'} onChange={(event) => setUrgent(event.target.value === 'urgent')}>
           <option value="normal">Normal</option>
           <option value="urgent">Urgent</option>
         </select>

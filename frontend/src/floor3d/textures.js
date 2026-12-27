@@ -36,11 +36,13 @@ function toTexture(canvas, repeat) {
 
 /** The concrete slab with every painted marking, one texture for the whole floor. */
 export function floorTexture(layout) {
-  const { width, height, grid, directions } = layout;
-  const px = Math.min(64, Math.floor(4096 / Math.max(width, height)));
-  const [canvas, ctx] = makeCanvas(width * px, height * px);
+  const { width, height } = layout;
+  const { grid, racks, columns, column_size: column, north_doors: north, south_doors: south } = layout.drawing;
+  const long = Math.max(width, height);
+  const px = Math.min(64, Math.floor((long > 100 ? 8192 : 4096) / long));
+  const [canvas, ctx] = makeCanvas(Math.round(width * px), Math.round(height * px));
   const random = seeded(width * 1000 + height);
-  const at = (row, col) => grid[row]?.[col];
+  const at = (row, col) => grid?.[row]?.[col];
 
   ctx.fillStyle = '#a9afb5';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -61,15 +63,15 @@ export function floorTexture(layout) {
   for (let i = 0; i < width * 2; i += 1) {
     const x = random() * canvas.width;
     const y = random() * canvas.height;
-    const long = px * (1 + random() * 3);
+    const scuff = px * (1 + random() * 3);
     const across = random() > 0.5;
     ctx.strokeStyle = `rgba(35,40,48,${0.04 + random() * 0.07})`;
     ctx.lineWidth = px * 0.07;
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.quadraticCurveTo(
-      x + (across ? long / 2 : px * 0.2), y + (across ? px * 0.2 : long / 2),
-      x + (across ? long : 0), y + (across ? 0 : long)
+      x + (across ? scuff / 2 : px * 0.2), y + (across ? px * 0.2 : scuff / 2),
+      x + (across ? scuff : 0), y + (across ? 0 : scuff)
     );
     ctx.stroke();
   }
@@ -87,70 +89,74 @@ export function floorTexture(layout) {
       const type = at(row, col);
       const x = col * px;
       const y = row * px;
-      if (type === CELL.SHELF) {
+      if (type === CELL.RACK) {
         // Racking stands in a painted yellow outline.
         ctx.fillStyle = 'rgba(70,78,92,0.55)';
         ctx.fillRect(x, y, px, px);
         ctx.fillStyle = '#e3b71c';
         const line = px * 0.07;
-        if (at(row - 1, col) !== CELL.SHELF) ctx.fillRect(x - line, y - line, px + line * 2, line);
-        if (at(row + 1, col) !== CELL.SHELF) ctx.fillRect(x - line, y + px, px + line * 2, line);
-        if (at(row, col - 1) !== CELL.SHELF) ctx.fillRect(x - line, y - line, line, px + line * 2);
-        if (at(row, col + 1) !== CELL.SHELF) ctx.fillRect(x + px, y - line, line, px + line * 2);
-      }
-      if (type === CELL.STORAGE) {
-        // Four corner ticks: a place a robot stops to be loaded.
-        ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-        ctx.lineWidth = px * 0.045;
-        const a = px * 0.18;
-        const b = px * 0.32;
-        [[a, a, 1, 1], [px - a, a, -1, 1], [a, px - a, 1, -1], [px - a, px - a, -1, -1]].forEach(
-          ([cx, cy, sx, sy]) => {
-            ctx.beginPath();
-            ctx.moveTo(x + cx + sx * (b - a), y + cy);
-            ctx.lineTo(x + cx, y + cy);
-            ctx.lineTo(x + cx, y + cy + sy * (b - a));
-            ctx.stroke();
-          }
-        );
-      }
-      if (type === CELL.PACKING || type === CELL.CHARGING) {
-        const colour = type === CELL.PACKING ? '#dc2626' : '#7c3aed';
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(x, y, px, px);
-        ctx.clip();
-        ctx.fillStyle = '#eef1f4';
-        ctx.fillRect(x, y, px, px);
-        ctx.strokeStyle = colour;
-        ctx.lineWidth = px * 0.12;
-        for (let k = -px; k < px * 2; k += px * 0.28) {
-          ctx.beginPath(); ctx.moveTo(x + k, y + px); ctx.lineTo(x + k + px, y); ctx.stroke();
-        }
-        ctx.fillStyle = '#8d949c';
-        ctx.fillRect(x + px * 0.14, y + px * 0.14, px * 0.72, px * 0.72);
-        ctx.restore();
-      }
-      const code = directions?.[row]?.[col];
-      if (code && (row + col) % 2 === 0) {
-        // One-way lanes: the arrow is the rule the route planner follows.
-        ctx.save();
-        ctx.translate(x + px / 2, y + px / 2);
-        ctx.rotate([0, 0, Math.PI, Math.PI / 2, -Math.PI / 2][code]);
-        ctx.fillStyle = 'rgba(255,255,255,0.72)';
-        ctx.beginPath();
-        ctx.moveTo(px * 0.24, 0);
-        ctx.lineTo(0, -px * 0.17);
-        ctx.lineTo(0, -px * 0.06);
-        ctx.lineTo(-px * 0.24, -px * 0.06);
-        ctx.lineTo(-px * 0.24, px * 0.06);
-        ctx.lineTo(0, px * 0.06);
-        ctx.lineTo(0, px * 0.17);
-        ctx.fill();
-        ctx.restore();
+        if (at(row - 1, col) !== CELL.RACK) ctx.fillRect(x - line, y - line, px + line * 2, line);
+        if (at(row + 1, col) !== CELL.RACK) ctx.fillRect(x - line, y + px, px + line * 2, line);
+        if (at(row, col - 1) !== CELL.RACK) ctx.fillRect(x - line, y - line, line, px + line * 2);
+        if (at(row, col + 1) !== CELL.RACK) ctx.fillRect(x + px, y - line, line, px + line * 2);
       }
     }
   }
+
+  if (racks) {
+    ctx.strokeStyle = '#e3b71c';
+    ctx.lineWidth = px * 0.1;
+    for (const [x0, y0, x1, y1] of racks) {
+      ctx.fillStyle = 'rgba(70,78,92,0.55)';
+      ctx.fillRect(x0 * px, y0 * px, (x1 - x0) * px, (y1 - y0) * px);
+      ctx.strokeRect(x0 * px, y0 * px, (x1 - x0) * px, (y1 - y0) * px);
+    }
+    for (const [x, y] of columns) ctx.strokeRect((x - column) * px, (y - column) * px, column * 2 * px, column * 2 * px);
+    // A lane for goods inside every truck door.
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+    for (const [doors, from, to] of [[north, 1, 13], [south, width - 13, width - 1]]) {
+      for (const y of doors) ctx.strokeRect(from * px, (y - 1.3) * px, (to - from) * px, 2.6 * px);
+    }
+  }
+
+  // Four corner ticks: a place a robot stops to be loaded.
+  ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+  ctx.lineWidth = px * 0.045;
+  for (const [cx, cy] of layout.picks) {
+    // On the drawn floors a robot stops off the middle of its square.
+    const [mx, my] = grid ? [Math.floor(cx) + 0.5, Math.floor(cy) + 0.5] : [cx, cy];
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const x = (mx + sx * (grid ? 0.32 : 0.27)) * px;
+      const y = (my + sy * (grid ? 0.32 : 0.27)) * px;
+      ctx.beginPath();
+      ctx.moveTo(x - sx * px * 0.14, y);
+      ctx.lineTo(x, y);
+      ctx.lineTo(x, y - sy * px * 0.14);
+      ctx.stroke();
+    }
+  }
+
+  const hatched = ([cx, cy], colour, size) => {
+    const side = size * px;
+    const x = cx * px - side / 2;
+    const y = cy * px - side / 2;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, side, side);
+    ctx.clip();
+    ctx.fillStyle = '#eef1f4';
+    ctx.fillRect(x, y, side, side);
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = side * 0.12;
+    for (let k = -side; k < side * 2; k += side * 0.28) {
+      ctx.beginPath(); ctx.moveTo(x + k, y + side); ctx.lineTo(x + k + side, y); ctx.stroke();
+    }
+    ctx.fillStyle = '#8d949c';
+    ctx.fillRect(x + side * 0.14, y + side * 0.14, side * 0.72, side * 0.72);
+    ctx.restore();
+  };
+  layout.stations.forEach((place) => hatched(place, '#dc2626', 1));
+  layout.docks.forEach((place) => hatched(place, '#7c3aed', grid ? 1 : 0.7));
   return toTexture(canvas);
 }
 

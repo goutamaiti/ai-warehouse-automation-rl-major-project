@@ -8,15 +8,6 @@ venv/
 .ruff_cache/
 .mypy_cache/
 
-# --- training artefacts ---
-# Intermediate checkpoints and TensorBoard traces are large and regenerable.
-rl_agent/models/*_best/
-rl_agent/models/*_checkpoints/
-data/logs/
-
-# Replays that an evaluation saves with --record.
-data/episodes/
-
 # --- node / frontend ---
 node_modules/
 frontend/dist/
@@ -40,21 +31,10 @@ Thumbs.db
 # Claude Code local settings
 .claude/
 
-# Study models (reward ablation, learning-rate study): ~5 MB each and fully
-# regenerable with scripts/run_reward_studies.py; their evaluations ARE
-# committed in data/ablation/ and data/stability/.
-rl_agent/models/ppo_ablation_*.zip
-rl_agent/models/ppo_battery_lr1e4_*.zip
-rl_agent/models/marl_runs/
-rl_agent/models/dqn_*.zip
-
 # wrangler files
 .wrangler
 .dev.vars*
 !.dev.vars.example
-
-# Runs of the former Train live page.
-data/live/
 
 # --- graphify knowledge-graph output (generated, local only) ---
 graphify-out/
