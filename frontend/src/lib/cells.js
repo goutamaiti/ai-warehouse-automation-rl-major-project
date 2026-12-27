@@ -1,9 +1,9 @@
-/** Cell codes of the floor grid, the same as simulation/warehouse.py. */
+/** Cell codes of the floor plan, the same as simulation/floors.py. */
 export const CellType = {
   EMPTY: 0,
   WALL: 1,
-  SHELF: 2,
-  STORAGE: 3,
+  RACK: 2,
+  PICK: 3,
   PACKING: 4,
-  CHARGING: 5,
+  DOCK: 5,
 };

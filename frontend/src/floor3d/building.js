@@ -71,8 +71,9 @@ export function buildWarehouse(layout, textures) {
   const root = new THREE.Group();
   const unit = new THREE.BoxGeometry(1, 1, 1);
   const random = seeded(width * 31 + height);
-  const toX = (col) => col - (width - 1) / 2;
-  const toZ = (row) => row - (height - 1) / 2;
+  // From metres on the floor plan to the scene, which is centred on the floor.
+  const toX = (x) => x - width / 2;
+  const toZ = (y) => y - height / 2;
   const at = (row, col) => grid[row]?.[col];
 
   // ------------------------------------------------------- ground and slab
@@ -100,11 +101,11 @@ export function buildWarehouse(layout, textures) {
   const corners = new Set();
   for (let row = 0; row < height; row += 1) {
     for (let col = 0; col < width; col += 1) {
-      const x = toX(col);
-      const z = toZ(row);
+      const x = toX(col + 0.5);
+      const z = toZ(row + 0.5);
       const edge = row === 0 || col === 0 || row === height - 1 || col === width - 1;
       if (at(row, col) === CELL.WALL && !edge) inner.add(x, 0.8, z, 1, 1.6, 1);
-      if (at(row, col) !== CELL.SHELF) continue;
+      if (at(row, col) !== CELL.RACK) continue;
       for (const [dr, dc] of [[0, 0], [0, 1], [1, 0], [1, 1]]) {
         const key = `${row + dr},${col + dc}`;
         if (corners.has(key)) continue;
@@ -113,10 +114,10 @@ export function buildWarehouse(layout, textures) {
       }
       for (const y of RACK_LEVELS) {
         decks.add(x, y, z, 0.96, 0.025, 0.96);
-        if (at(row - 1, col) !== CELL.SHELF) beams.add(x, y - 0.02, z - 0.5, 0.94, 0.08, 0.04);
-        if (at(row + 1, col) !== CELL.SHELF) beams.add(x, y - 0.02, z + 0.5, 0.94, 0.08, 0.04);
-        if (at(row, col - 1) !== CELL.SHELF) beams.add(x - 0.5, y - 0.02, z, 0.04, 0.08, 0.94);
-        if (at(row, col + 1) !== CELL.SHELF) beams.add(x + 0.5, y - 0.02, z, 0.04, 0.08, 0.94);
+        if (at(row - 1, col) !== CELL.RACK) beams.add(x, y - 0.02, z - 0.5, 0.94, 0.08, 0.04);
+        if (at(row + 1, col) !== CELL.RACK) beams.add(x, y - 0.02, z + 0.5, 0.94, 0.08, 0.04);
+        if (at(row, col - 1) !== CELL.RACK) beams.add(x - 0.5, y - 0.02, z, 0.04, 0.08, 0.94);
+        if (at(row, col + 1) !== CELL.RACK) beams.add(x + 0.5, y - 0.02, z, 0.04, 0.08, 0.94);
         for (const [ox, oz] of [[-0.23, -0.23], [0.23, -0.23], [-0.23, 0.23], [0.23, 0.23]]) {
           if (random() < 0.13) continue;
           const tall = 0.18 + random() * 0.17;
@@ -200,10 +201,10 @@ export function buildWarehouse(layout, textures) {
   const hatch = new Batch(unit, paint('#10151d'));
   const lorry = new Batch(unit, paint('#ffffff', { roughness: 0.4 }));
   const tyres = new Batch(new THREE.CylinderGeometry(0.42, 0.42, 0.3, 20).rotateZ(Math.PI / 2), paint('#14171c'));
-  const stations = new Map();
-  (layout.dropoff_choices ?? []).forEach(([row, col], index) => {
-    const x = toX(col);
-    const z = toZ(row);
+  const stations = [];
+  layout.stations.forEach(([row, col], index) => {
+    const x = toX(col + 0.5);
+    const z = toZ(row + 0.5);
     const out = wayOut(layout, row, col);
     // The gantry stands over the cell, so a robot drives in underneath it.
     for (const sx of [-0.46, 0.46]) for (const sz of [-0.46, 0.46]) gantry.add(x + sx, 0.62, z + sz, 0.06, 1.24, 0.06);
@@ -228,7 +229,7 @@ export function buildWarehouse(layout, textures) {
     const plate = new Plate(256, 96, 0.62, { throughRacking: false });
     plate.sprite.position.set(x, 1.72, z);
     root.add(plate.sprite);
-    stations.set(`${row},${col}`, { number: index + 1, x, z, out, plate });
+    stations.push({ number: index + 1, x, z, out, plate });
 
     // A lorry waits outside every other hatch, for the parcels the belt takes out.
     if (index % 2 === 0) {
@@ -259,36 +260,39 @@ export function buildWarehouse(layout, textures) {
     tyres.addTo(group);
   });
 
-  // -------------------------------------------------------------- chargers
-  const chargers = new Map();
-  const cabinets = new Batch(unit, paint('#ece9f7', { roughness: 0.4 }));
-  const ringGeometry = new THREE.RingGeometry(0.36, 0.46, 40).rotateX(-Math.PI / 2);
-  layout.zones?.forEach(({ charger: [row, col] }) => {
-    const x = toX(col);
-    const z = toZ(row);
+  // ----------------------------------------------------------------- docks
+  // A Roomba-style dock against the wall: a low plate to park on, a back piece
+  // with the contacts, and a light that shows when it is charging.
+  const docks = [];
+  const housing = new Batch(unit, paint('#1b2027', { roughness: 0.45 }));
+  const plates = new Batch(unit, paint('#3a424d', { metalness: 0.3 }));
+  layout.docks.forEach(([row, col]) => {
+    const x = toX(col + 0.5);
+    const z = toZ(row + 0.5);
     const out = wayOut(layout, row, col);
-    const ring = new THREE.Mesh(
-      ringGeometry,
-      new THREE.MeshBasicMaterial({ color: '#8b5cf6', transparent: true, opacity: 0.8 })
+    const across = (narrow, wide) => (out.dx ? [narrow, wide] : [wide, narrow]);
+    const [bx, bz] = across(0.12, 0.3);
+    housing.add(x + out.dx * 0.27, 0.075, z + out.dz * 0.27, bx, 0.15, bz);
+    const [px, pz] = across(0.42, 0.34);
+    plates.add(x, 0.006, z, px, 0.012, pz);
+    const light = new THREE.Mesh(
+      new THREE.BoxGeometry(...(out.dx ? [0.02, 0.02, 0.16] : [0.16, 0.02, 0.02])),
+      new THREE.MeshBasicMaterial({ color: '#55606e' })
     );
-    ring.position.set(x, 0.02, z);
+    light.position.set(x + out.dx * 0.27, 0.158, z + out.dz * 0.27);
     const glow = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.2, 2.2).rotateX(-Math.PI / 2),
+      new THREE.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({
         color: '#8b5cf6', map: textures.glow, transparent: true, opacity: 0,
         depthWrite: false, blending: THREE.AdditiveBlending,
       })
     );
-    glow.position.set(x, 0.03, z);
-    root.add(ring, glow);
-    // The cabinet hangs on the wall cell behind the bay, clear of the robot.
-    const cx = x + out.dx * 0.58;
-    const cz = z + out.dz * 0.58;
-    cabinets.add(cx, 0.55, cz, out.dx ? 0.14 : 0.5, 0.75, out.dz ? 0.14 : 0.5);
-    cabinets.add(cx - out.dx * 0.08, 0.72, cz - out.dz * 0.08, out.dx ? 0.02 : 0.3, 0.2, out.dz ? 0.02 : 0.3, 0, '#7c3aed');
-    chargers.set(`${row},${col}`, { ring, glow });
+    glow.position.set(x, 0.02, z);
+    root.add(light, glow);
+    docks.push({ x, z, light, glow });
   });
-  cabinets.addTo(root);
+  housing.addTo(root);
+  plates.addTo(root);
 
-  return { root, sides, stations, chargers, toX, toZ, belt: beltMaterial.map };
+  return { root, sides, stations, docks, toX, toZ, belt: beltMaterial.map };
 }

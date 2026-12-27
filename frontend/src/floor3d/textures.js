@@ -36,7 +36,7 @@ function toTexture(canvas, repeat) {
 
 /** The concrete slab with every painted marking, one texture for the whole floor. */
 export function floorTexture(layout) {
-  const { width, height, grid, directions } = layout;
+  const { width, height, grid } = layout;
   const px = Math.min(64, Math.floor(4096 / Math.max(width, height)));
   const [canvas, ctx] = makeCanvas(width * px, height * px);
   const random = seeded(width * 1000 + height);
@@ -87,18 +87,18 @@ export function floorTexture(layout) {
       const type = at(row, col);
       const x = col * px;
       const y = row * px;
-      if (type === CELL.SHELF) {
+      if (type === CELL.RACK) {
         // Racking stands in a painted yellow outline.
         ctx.fillStyle = 'rgba(70,78,92,0.55)';
         ctx.fillRect(x, y, px, px);
         ctx.fillStyle = '#e3b71c';
         const line = px * 0.07;
-        if (at(row - 1, col) !== CELL.SHELF) ctx.fillRect(x - line, y - line, px + line * 2, line);
-        if (at(row + 1, col) !== CELL.SHELF) ctx.fillRect(x - line, y + px, px + line * 2, line);
-        if (at(row, col - 1) !== CELL.SHELF) ctx.fillRect(x - line, y - line, line, px + line * 2);
-        if (at(row, col + 1) !== CELL.SHELF) ctx.fillRect(x + px, y - line, line, px + line * 2);
+        if (at(row - 1, col) !== CELL.RACK) ctx.fillRect(x - line, y - line, px + line * 2, line);
+        if (at(row + 1, col) !== CELL.RACK) ctx.fillRect(x - line, y + px, px + line * 2, line);
+        if (at(row, col - 1) !== CELL.RACK) ctx.fillRect(x - line, y - line, line, px + line * 2);
+        if (at(row, col + 1) !== CELL.RACK) ctx.fillRect(x + px, y - line, line, px + line * 2);
       }
-      if (type === CELL.STORAGE) {
+      if (type === CELL.PICK) {
         // Four corner ticks: a place a robot stops to be loaded.
         ctx.strokeStyle = 'rgba(255,255,255,0.75)';
         ctx.lineWidth = px * 0.045;
@@ -114,7 +114,7 @@ export function floorTexture(layout) {
           }
         );
       }
-      if (type === CELL.PACKING || type === CELL.CHARGING) {
+      if (type === CELL.PACKING || type === CELL.DOCK) {
         const colour = type === CELL.PACKING ? '#dc2626' : '#7c3aed';
         ctx.save();
         ctx.beginPath();
@@ -129,24 +129,6 @@ export function floorTexture(layout) {
         }
         ctx.fillStyle = '#8d949c';
         ctx.fillRect(x + px * 0.14, y + px * 0.14, px * 0.72, px * 0.72);
-        ctx.restore();
-      }
-      const code = directions?.[row]?.[col];
-      if (code && (row + col) % 2 === 0) {
-        // One-way lanes: the arrow is the rule the route planner follows.
-        ctx.save();
-        ctx.translate(x + px / 2, y + px / 2);
-        ctx.rotate([0, 0, Math.PI, Math.PI / 2, -Math.PI / 2][code]);
-        ctx.fillStyle = 'rgba(255,255,255,0.72)';
-        ctx.beginPath();
-        ctx.moveTo(px * 0.24, 0);
-        ctx.lineTo(0, -px * 0.17);
-        ctx.lineTo(0, -px * 0.06);
-        ctx.lineTo(-px * 0.24, -px * 0.06);
-        ctx.lineTo(-px * 0.24, px * 0.06);
-        ctx.lineTo(0, px * 0.06);
-        ctx.lineTo(0, px * 0.17);
-        ctx.fill();
         ctx.restore();
       }
     }

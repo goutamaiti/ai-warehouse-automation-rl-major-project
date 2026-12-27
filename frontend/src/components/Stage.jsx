@@ -4,19 +4,19 @@ import { WarehouseScene } from '../floor3d/WarehouseScene';
 
 /** The 3D floor, filling the page. Passes the newest frame and choices to the scene. */
 export default function Stage({
-  layout, frame, tickSeconds, night, selected, view, cell, insets, onSelect, onPickCell, onView,
+  layout, frame, frameSeconds, night, selected, view, pick, insets, onSelect, onPick, onView,
 }) {
   const holder = useRef(null);
   const scene = useRef(null);
   const handlers = useRef({});
-  const arrival = useRef({ last: 0, gap: tickSeconds });
-  handlers.current = { onSelect, onPickCell, onView };
+  const arrival = useRef({ last: 0, gap: frameSeconds });
+  handlers.current = { onSelect, onPick, onView };
 
   useEffect(() => {
     const built = new WarehouseScene(holder.current, layout, {
       insets,
       onSelect: (id) => handlers.current.onSelect(id),
-      onPickCell: (picked) => handlers.current.onPickCell(picked),
+      onPick: (picked) => handlers.current.onPick(picked),
       onView: (next) => handlers.current.onView(next),
       reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     });
@@ -32,21 +32,21 @@ export default function Stage({
   useEffect(() => {
     // Robots glide for as long as frames really take to arrive, which is a
     // little longer than asked for, so they do not stop and start.
-    arrival.current = { last: 0, gap: tickSeconds };
-  }, [tickSeconds]);
+    arrival.current = { last: 0, gap: frameSeconds };
+  }, [frameSeconds]);
 
   useEffect(() => {
-    if (!frame?.robots) return;
+    if (!frame) return;
     const now = performance.now() / 1000;
     const timing = arrival.current;
-    const gap = Math.min(tickSeconds * 2, Math.max(tickSeconds, now - timing.last));
+    const gap = Math.min(frameSeconds * 2, Math.max(frameSeconds, now - timing.last));
     timing.gap += (gap - timing.gap) * 0.2;
     timing.last = now;
     scene.current.setFrame(frame, timing.gap * 1.04);
-  }, [frame, layout, tickSeconds]);
+  }, [frame, layout, frameSeconds]);
 
   useEffect(() => scene.current.setNight(night), [night, layout]);
-  useEffect(() => scene.current.setHighlight(cell), [cell, layout]);
+  useEffect(() => scene.current.setHighlight(pick), [pick, layout]);
   useEffect(() => scene.current.setInsets(insets), [insets]);
   useEffect(() => {
     scene.current.select(selected);

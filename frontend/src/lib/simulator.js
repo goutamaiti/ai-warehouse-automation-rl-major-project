@@ -1,4 +1,4 @@
-/** Calls to the running simulator (backend/api/fleet.py). */
+/** Calls to the running simulator (backend/main.py). */
 
 // Empty means the same address as the page, which the dev server passes on.
 let base = '';
@@ -43,7 +43,7 @@ export async function connect() {
 async function request(path, body) {
   let response;
   try {
-    response = await fetch(`${base}/api/fleet${path}`, body === undefined ? undefined : {
+    response = await fetch(`${base}/api${path}`, body === undefined ? undefined : {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -62,27 +62,31 @@ async function request(path, body) {
 
 export const startFloor = (setup) =>
   request('/start', {
+    driver: setup.driver,
     floor: setup.floor,
-    controller: setup.driver,
-    scenario: setup.rules,
-    n_robots: Number(setup.robots),
-    n_traffic: setup.traffic,
+    robots: Number(setup.robots),
+    people: setup.people,
+    vision: setup.vision,
+    speed_limit: setup.speedLimit,
     start_battery: setup.startBattery,
+    first_orders: setup.firstOrders,
     order_every: setup.orderEvery,
     urgent_share: setup.urgentShare,
     product_mix: setup.productMix,
-    seed: 1000,
+    seed: Math.floor(Math.random() * 1e6),
   });
 
 export const stopFloor = () => request('/stop', {});
-export const floorState = () => request('/state');
-export const advanceFloor = (ticks) => request('/advance', { ticks });
-export const addOrder = (order) => request('/task', order);
+export const skipAhead = (minutes) => request('/skip', { minutes });
+export const addOrder = (order) => request('/order', order);
+export const addRandomOrders = (count, urgent = null) => request('/orders', { count, urgent });
+/** From now on, frames carry what this robot sees. Null for none. */
+export const watchRobot = (robot) => request('/watch', { robot });
 
 /** Live frames until the returned function is called. The stream is the floor's
  *  clock, so closing it pauses the floor. */
-export function streamFloor({ tickSeconds, onFrame, onError }) {
-  const source = new EventSource(`${base}/api/fleet/stream?tick_seconds=${tickSeconds}`);
+export function streamFloor({ speed, onFrame, onError }) {
+  const source = new EventSource(`${base}/api/stream?speed=${speed}`);
   source.onmessage = (event) => onFrame(JSON.parse(event.data));
   source.onerror = () => {
     // Left alone it would reconnect and restart the clock by itself.

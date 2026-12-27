@@ -1,306 +1,402 @@
-"""Static warehouse layout: the map the robots drive on.
+"""One running warehouse: robots, batteries, docks, people and orders.
 
-The layout is *static* by definition - walls, shelves and stations never move
-during an episode. Everything that changes over time (robot, obstacles, tasks)
-lives in :mod:`simulation.engine`.
+Time moves in scan periods of 0.2 s. In each one every robot scans, its driver
+picks a wheel command, and the wheels, batteries and people move on. Fixed rules
+decide which robot takes which order and when a robot goes to charge; the driver
+only decides how to get there.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from enum import IntEnum
-from typing import Sequence
 
 import numpy as np
 
-from .config import LayoutConfig
-from .navigation import Position, reachable_cells
+from . import robot as spec
+from .core import CLEAR, P_MOVING, P_X, P_Y, move, place_people, scan
+from .floors import get_floor
+from .orders import PRODUCT_MIXES, PRODUCTS, Order
+from .routes import distance, distance_maps, route
 
+#: A robot has arrived when it is this close to the point and nearly standing.
+ARRIVE_WITHIN = 0.15
+ARRIVE_SPEED = 0.15
+#: ASSUMED. Seconds to put a product on a robot, or take it off.
+HANDLING_S = 5.0
 
-class CellType(IntEnum):
-    """Content of a single grid cell."""
+#: A robot takes an order only if it should finish it, and get back to its dock,
+#: with this much charge left (iRobot's advice is to dock at about 10%).
+RESERVE = spec.RETURN_LEVEL
+#: ASSUMED. A robot that had to charge goes back to work at this level.
+BACK_TO_WORK = 0.8
+#: The Create 3 switches itself off just below this level.
+POWER_OFF = 0.02
+#: ASSUMED. Typical share of the speed limit a robot averages on a trip, for
+#: guessing how much charge a trip needs.
+TRIP_PACE = 0.6
 
-    EMPTY = 0
-    WALL = 1
-    SHELF = 2
-    STORAGE = 3   # aisle cell in front of a shelf: where packages are picked up
-    PACKING = 4   # delivery / packing station
-    CHARGING = 5  # charging station
+#: Seconds without getting closer to its goal after which a robot counts as stuck.
+STUCK_AFTER = 60.0
 
+#: Automatic orders pause while this many wait, and nobody can queue more than
+#: the second number.
+MAX_WAITING = 30
+MAX_ORDERS_WAITING = 500
+#: Finished orders sent with each frame.
+RECENT = 40
 
-#: Cell types a robot can never enter.
-BLOCKING_CELLS: frozenset[int] = frozenset({CellType.WALL, CellType.SHELF})
+DOCKED, TO_DOCK, TO_PICK, LOADING, TO_STATION, UNLOADING, OFF = (
+    "docked", "to_dock", "to_pick", "loading", "to_station", "unloading", "off",
+)
+DRIVING = (TO_DOCK, TO_PICK, TO_STATION)
 
 
 @dataclass(frozen=True)
-class WarehouseLayout:
-    """An immutable warehouse map plus the semantic points of interest."""
+class Setup:
+    """Everything a run starts from. The same set-up always gives the same run."""
 
-    grid: np.ndarray  # shape (height, width), dtype int8, values of CellType
-    storage_points: tuple[Position, ...]
-    packing_stations: tuple[Position, ...]
-    charging_stations: tuple[Position, ...]
+    floor: str = "large"
+    robots: int = 10
+    people: int = 6
+    vision: int = 360             # degrees the lidar covers: 360, or the front 180
+    speed_limit: float = spec.MAX_SPEED
+    start_battery: float = 100.0  # percent
+    order_every: float = 0.0      # seconds between automatic orders; 0 for none
+    urgent_share: float = 0.0
+    product_mix: str = "mixed"
+    seed: int = 0
+
+
+class SetupError(ValueError):
+    """A set-up or an order that cannot be run, worded for a person."""
+
+
+class Warehouse:
+    def __init__(self, setup: Setup, driver) -> None:
+        if setup.product_mix not in PRODUCT_MIXES:
+            raise SetupError(f"unknown product mix {setup.product_mix!r}")
+        if setup.vision not in (180, 360):
+            raise SetupError("vision must be 180 or 360 degrees")
+        if not 0.1 <= setup.speed_limit <= spec.MAX_SPEED:
+            raise SetupError(f"the robot's speed is limited to 0.1 to {spec.MAX_SPEED} m/s")
+        try:
+            self.floor = floor = get_floor(setup.floor)
+        except ValueError as problem:
+            raise SetupError(str(problem)) from None
+        if not 1 <= setup.robots <= len(floor.docks):
+            raise SetupError(
+                f"the {setup.floor} floor has {len(floor.docks)} charging docks, one for each "
+                f"robot, so it holds 1 to {len(floor.docks)} robots"
+            )
+        self.setup, self.driver = setup, driver
+        self.seed, self.n = setup.seed, setup.robots
+        self.speed_limit = setup.speed_limit
+        self.front_only = setup.vision == 180
+        self.solid, self.no_go = floor.solid, floor.no_go
+        self.fields, self.goals = distance_maps(setup.floor), floor.goals
+
+        n = self.n
+        # Docks are filled evenly along the wall, nose out into the floor.
+        self.dock = [round(i * (len(floor.docks) - 1) / max(1, n - 1)) for i in range(n)]
+        self.goal = np.array([floor.dock_goal(d) for d in self.dock])
+        self.pose = np.column_stack([self.goals[self.goal], np.full(n, -np.pi / 2)])
+        self.vel = np.zeros((n, 2))
+        self.state = [DOCKED] * n
+        self.held = np.ones(n, dtype=np.bool_)
+        self.wait = np.zeros(n)
+        self.load = np.zeros(n)
+        self.battery = np.full(n, setup.start_battery / 100)
+        self.watts = np.zeros(n)
+        #: True while a robot is charging because it had to, not to pass the time.
+        self.must_charge = np.zeros(n, dtype=bool)
+        self.order: list[Order | None] = [None] * n
+        self.delivered = np.zeros(n, dtype=int)
+        self.driven = np.zeros(n)
+        self.contacts = np.zeros(n, dtype=np.int64)
+        self.touching = np.zeros(n, dtype=bool)
+        self.touch_count = np.zeros(n, dtype=int)
+        self.best = np.full(n, np.inf)
+        self.since = np.zeros(n)
+        self.stuck_count = 0
+
+        self.rng = np.array([setup.seed * 2654435761 + 1], dtype=np.uint64)
+        self.order_rng = np.random.default_rng(setup.seed)
+        self.people = np.zeros((setup.people, 9))
+        place_people(self.no_go, self.pose, self.people, self.rng)
+        self.orders: list[Order] = []
+        self.done: list[Order] = []
+        self.station_counts = [0] * len(floor.stations)
+        self.next_order = 0.0
+        self.ticks = 0
+        self.events: list[tuple[int, str]] = []
+        self.scans = np.zeros((3, n, spec.RAYS))
+        self._scan(first=True)
+        driver.reset(self)
+
+    # ------------------------------------------------------------------ sensing
+    @property
+    def time(self) -> float:
+        return self.ticks * spec.SCAN_PERIOD
 
     @property
-    def height(self) -> int:
-        return int(self.grid.shape[0])
+    def scan_now(self) -> np.ndarray:
+        return self.scans[self.ticks % 3]
 
     @property
-    def width(self) -> int:
-        return int(self.grid.shape[1])
+    def scan_before(self) -> np.ndarray:
+        """The scan from 0.4 s ago."""
+        return self.scans[(self.ticks + 1) % 3]
 
+    def _scan(self, first: bool = False) -> None:
+        now = self.scan_now
+        for i in range(self.n):
+            scan(self.solid, self.pose, i, self.people, spec.LIDAR_RANGE, self.rng, now[i])
+        if self.front_only:
+            now[:, spec.RAYS // 4 + 1 : spec.RAYS - spec.RAYS // 4] = spec.LIDAR_RANGE
+        if first:
+            self.scans[:] = now
+
+    # ------------------------------------------------------------------- orders
+    def add_order(self, pickup: int, station: int, product: str, urgent: bool = False) -> Order:
+        if not 0 <= pickup < len(self.floor.picks):
+            raise SetupError(f"there is no pick point {pickup} on this floor")
+        if not 0 <= station < len(self.floor.stations):
+            raise SetupError(f"there is no packing station {station} on this floor")
+        if product not in PRODUCTS:
+            raise SetupError(f"unknown product {product!r}")
+        if len(self.waiting()) >= MAX_ORDERS_WAITING:
+            raise SetupError(f"{MAX_ORDERS_WAITING} orders are already waiting")
+        order = Order(len(self.orders), pickup, station, product, urgent, self.time)
+        self.orders.append(order)
+        return order
+
+    def add_random_order(self, urgent: bool | None = None) -> Order:
+        rng = self.order_rng
+        mix = PRODUCT_MIXES[self.setup.product_mix]
+        pickup, station = rng.integers(len(self.floor.picks)), rng.integers(len(self.floor.stations))
+        product, chance = mix[rng.integers(len(mix))], rng.random()
+        if urgent is None:
+            urgent = chance < self.setup.urgent_share
+        return self.add_order(int(pickup), int(station), product, bool(urgent))
+
+    def waiting(self) -> list[Order]:
+        """Orders no robot has taken, urgent ones first, then oldest first."""
+        return sorted(
+            (o for o in self.orders if o.status == "waiting"), key=lambda o: (not o.urgent, o.id)
+        )
+
+    # ----------------------------------------------------------------- dispatch
+    def _to_goal(self, i: int, goal: int) -> float:
+        return float(distance(self.fields[goal], self.pose[i, 0], self.pose[i, 1]))
+
+    def charge_needed(self, i: int, order: Order) -> float:
+        """Share of a battery to do this order and get back to the dock."""
+        floor = self.floor
+        pick, station = floor.pick_goal(order.pickup), floor.station_goal(order.station)
+        empty = self._to_goal(i, pick) + float(
+            distance(self.fields[floor.dock_goal(self.dock[i])], *self.goals[station])
+        )
+        full = float(distance(self.fields[station], *self.goals[pick]))
+        joules = 2 * HANDLING_S * spec.IDLE_WATTS
+        for metres, load in ((empty, 0.0), (full, order.weight_kg)):
+            pace = self.speed_limit * TRIP_PACE
+            joules += metres / pace * spec.power_watts(pace, load)
+        return joules / (spec.BATTERY_WH * 3600)
+
+    def _dispatch(self) -> None:
+        free = [
+            i for i in range(self.n)
+            if self.state[i] in (DOCKED, TO_DOCK) and not self.must_charge[i]
+        ]
+        for order in self.waiting():
+            if not free:
+                return
+            pick = self.floor.pick_goal(order.pickup)
+            for i in sorted(free, key=lambda i: self._to_goal(i, pick)):
+                if self.battery[i] - self.charge_needed(i, order) >= RESERVE:
+                    order.status, order.robot = "assigned", i
+                    self.order[i] = order
+                    free.remove(i)
+                    self._send(i, TO_PICK, pick)
+                    break
+            else:
+                # No free robot has the charge for it, so they charge until they do.
+                for i in free:
+                    self.must_charge[i] = self.battery[i] < BACK_TO_WORK
+
+    def _send(self, i: int, state: str, goal: int) -> None:
+        self.state[i], self.goal[i] = state, goal
+        self.best[i], self.since[i] = np.inf, 0.0
+
+    # ------------------------------------------------------------------ running
+    def tick(self) -> None:
+        """Run one scan period (0.2 s)."""
+        every = self.setup.order_every
+        while every > 0 and self.time >= self.next_order:
+            self.next_order += every
+            if len(self.waiting()) < MAX_WAITING:
+                self.add_random_order()
+        self._dispatch()
+
+        driving = np.array([s in DRIVING for s in self.state])
+        self.held = ~driving
+        commands = self.driver.commands(self)
+        limits = np.where(driving, self.speed_limit, 0.0)
+        move(self.solid, self.no_go, self.pose, self.vel, commands, limits, self.people, self.rng, self.contacts)
+        self.driven += np.abs(self.vel[:, 0]) * spec.SCAN_PERIOD
+        touching = self.contacts != CLEAR
+        self.touch_count += touching & ~self.touching
+        self.touching = touching
+
+        self.ticks += 1
+        for i in range(self.n):
+            self._use_battery(i)
+            if self.state[i] in DRIVING:
+                self._check_arrival(i)
+            elif self.state[i] in (LOADING, UNLOADING):
+                self.wait[i] -= spec.SCAN_PERIOD
+                if self.wait[i] <= 0:
+                    self._handled(i)
+        self._scan()
+
+    def _use_battery(self, i: int) -> None:
+        period = spec.SCAN_PERIOD
+        if self.state[i] == OFF:
+            self.watts[i] = 0.0
+            return
+        if self.state[i] == DOCKED:
+            gained = spec.charge_rate(self.battery[i])
+            self.battery[i] = min(1.0, self.battery[i] + gained * period)
+            # Negative while power flows in. The dock also runs the robot itself.
+            self.watts[i] = 0.0 if self.battery[i] >= 1 else -gained * spec.BATTERY_WH * 3600
+            if self.battery[i] >= BACK_TO_WORK:
+                self.must_charge[i] = False
+            return
+        self.watts[i] = spec.power_watts(self.vel[i, 0], self.load[i])
+        self.battery[i] -= self.watts[i] * period / (spec.BATTERY_WH * 3600)
+        if self.battery[i] <= POWER_OFF:
+            self.state[i], self.load[i], self.vel[i] = OFF, 0.0, 0.0
+            self.events.append((i, "off"))
+            if (order := self.order[i]) is not None:
+                order.status, order.robot, self.order[i] = "waiting", None, None
+
+    def _check_arrival(self, i: int) -> None:
+        left = self._to_goal(i, self.goal[i])
+        if left < self.best[i] - 0.3:
+            self.best[i], self.since[i] = left, 0.0
+        else:
+            before = self.since[i]
+            self.since[i] += spec.SCAN_PERIOD
+            self.stuck_count += before < STUCK_AFTER <= self.since[i]
+        off = np.hypot(*(self.pose[i, :2] - self.goals[self.goal[i]]))
+        if off > ARRIVE_WITHIN or abs(self.vel[i, 0]) > ARRIVE_SPEED:
+            return
+        self.vel[i] = 0.0
+        self.since[i] = 0.0
+        if self.state[i] == TO_DOCK:
+            self.state[i] = DOCKED
+            self.pose[i, :2] = self.goals[self.goal[i]]
+            self.must_charge[i] |= self.battery[i] < 2 * RESERVE
+        else:
+            self.state[i] = LOADING if self.state[i] == TO_PICK else UNLOADING
+            self.wait[i] = HANDLING_S
+
+    def _handled(self, i: int) -> None:
+        order = self.order[i]
+        if self.state[i] == LOADING:
+            order.status = "carried"
+            self.load[i] = order.weight_kg
+            self.events.append((i, "pickup"))
+            self._send(i, TO_STATION, self.floor.station_goal(order.station))
+            return
+        order.status, order.delivered = "delivered", self.time
+        self.done.append(order)
+        self.station_counts[order.station] += 1
+        self.order[i], self.load[i] = None, 0.0
+        self.delivered[i] += 1
+        self.events.append((i, "delivery"))
+        self._send(i, TO_DOCK, self.floor.dock_goal(self.dock[i]))
+
+    # ------------------------------------------------------------------- output
     @property
-    def shape(self) -> tuple[int, int]:
-        return (self.height, self.width)
+    def finished(self) -> str | None:
+        """Why the run cannot go on, if it cannot."""
+        if all(s == OFF for s in self.state):
+            return "every robot ran out of charge"
+        return None
 
-    def cell(self, pos: Position) -> CellType:
-        return CellType(int(self.grid[pos]))
-
-    def walkable_mask(self) -> np.ndarray:
-        """Boolean mask of cells a robot may occupy (ignores dynamic traffic)."""
-        return ~np.isin(self.grid, list(BLOCKING_CELLS))
-
-    def is_walkable(self, pos: Position) -> bool:
-        row, col = pos
-        if not (0 <= row < self.height and 0 <= col < self.width):
-            return False
-        return int(self.grid[pos]) not in BLOCKING_CELLS
-
-    def to_dict(self) -> dict:
-        """JSON-serialisable form consumed by the API and the site."""
+    def robot(self, i: int) -> dict:
+        order = self.order[i]
+        level = float(self.battery[i])
+        watts = float(self.watts[i])
+        if self.state[i] == DOCKED:
+            minutes = spec.seconds_to_full(level) / 60
+        else:
+            minutes = max(0.0, level - POWER_OFF) * spec.BATTERY_WH / max(watts, spec.IDLE_WATTS) * 60
         return {
-            "height": self.height,
-            "width": self.width,
-            "grid": self.grid.astype(int).tolist(),
-            "legend": {member.name.lower(): int(member) for member in CellType},
-            "storage_points": [list(p) for p in self.storage_points],
-            "packing_stations": [list(p) for p in self.packing_stations],
-            "charging_stations": [list(p) for p in self.charging_stations],
+            "id": i,
+            "x": round(float(self.pose[i, 0]), 3),
+            "y": round(float(self.pose[i, 1]), 3),
+            "heading": round(float(self.pose[i, 2]), 3),
+            "speed": round(float(self.vel[i, 0]), 3),
+            "state": self.state[i],
+            "battery": round(level * 100, 1),
+            "watts": round(watts, 1),
+            #: To full while docked, otherwise to empty at the present power.
+            "minutes_left": round(minutes),
+            "order": None if order is None else order.id,
+            "load_kg": float(self.load[i]),
+            "delivered": int(self.delivered[i]),
+            "driven_m": round(float(self.driven[i]), 1),
+            "touches": int(self.touch_count[i]),
+            "stuck": bool(self.since[i] >= STUCK_AFTER),
         }
 
+    def frame(self) -> dict:
+        """The warehouse now, for the site. Clears the list of events."""
+        events, self.events = self.events, []
+        done = [o.delivered - o.placed for o in self.done]
+        urgent = [o.delivered - o.placed for o in self.done if o.urgent]
+        return {
+            "time": round(self.time, 1),
+            "robots": [self.robot(i) for i in range(self.n)],
+            "people": [
+                [round(float(p[P_X]), 3), round(float(p[P_Y]), 3), int(p[P_MOVING])] for p in self.people
+            ],
+            # Everything still to do, and the latest deliveries.
+            "orders": [o.to_dict() for o in self.orders if o.status != "delivered"]
+            + [o.to_dict() for o in self.done[-RECENT:]],
+            "placed": len(self.orders),
+            "delivered": len(self.done),
+            "station_counts": self.station_counts,
+            "events": events,
+            "mean_delivery_s": round(sum(done) / len(done)) if done else None,
+            "mean_urgent_s": round(sum(urgent) / len(urgent)) if urgent else None,
+            "finished": self.finished,
+        }
 
-def build_layout(config: LayoutConfig) -> WarehouseLayout:
-    """Generate a warehouse map from a :class:`LayoutConfig`.
+    def look(self, i: int) -> dict:
+        """What one robot sees and where it is heading, for drawing."""
+        driving = self.state[i] in DRIVING
+        return {
+            "robot": i,
+            "vision": self.setup.vision,
+            "ranges": [round(float(r), 2) for r in self.scan_now[i]],
+            "route": route(self.fields[self.goal[i]], self.goals[self.goal[i]], *self.pose[i, :2])
+            if driving else [],
+        }
 
-    Structure produced (walls #, shelves S, charging C, packing P)::
-
-        #####################
-        #...................#   <- top aisle
-        #.SSS.SSS.SSS.SSS...#   <- shelf blocks separated by aisles
-        #.SSS.SSS.SSS.SSS...#
-        #...................#
-        #C.....P.....P.....C#   <- station row
-        #####################
-
-    Aisle cells that touch a shelf become STORAGE points, i.e. the positions
-    where a package can be picked up.
-    """
-    height, width = config.height, config.width
-    if height < 7 or width < 7:
-        raise ValueError("warehouse must be at least 7x7 to fit shelves and stations")
-
-    grid = np.full((height, width), int(CellType.EMPTY), dtype=np.int8)
-    grid[0, :] = grid[-1, :] = int(CellType.WALL)
-    grid[:, 0] = grid[:, -1] = int(CellType.WALL)
-
-    # --- shelf blocks -----------------------------------------------------
-    first_row = 1 + config.top_aisle
-    last_shelf_row = height - 2 - config.station_rows
-    row_step = config.shelf_block_height + config.aisle_width
-    col_step = config.shelf_block_width + config.aisle_width
-
-    block_rows = [
-        r
-        for r in range(first_row, last_shelf_row + 1, row_step)
-        if r + config.shelf_block_height - 1 <= last_shelf_row
-    ]
-    block_cols = [
-        c
-        for c in range(2, width - 2, col_step)
-        if c + config.shelf_block_width - 1 <= width - 3
-    ]
-    if not block_rows or not block_cols:
-        raise ValueError(
-            "layout leaves no room for shelf blocks; reduce the block size or "
-            "increase the warehouse dimensions"
-        )
-    # Centre the shelf grid so that the leftover space becomes an aisle on both
-    # sides instead of one wide empty strip on the right.
-    block_rows = _centre(block_rows, config.shelf_block_height, last_shelf_row)
-    block_cols = _centre(block_cols, config.shelf_block_width, width - 3)
-    for row in block_rows:
-        for col in block_cols:
-            grid[
-                row : row + config.shelf_block_height,
-                col : col + config.shelf_block_width,
-            ] = int(CellType.SHELF)
-
-    # --- storage points (aisle cells touching a shelf) --------------------
-    storage: list[Position] = []
-    for row in block_rows:
-        for col in block_cols:
-            above = (row - 1, col)
-            below = (row + config.shelf_block_height, col + config.shelf_block_width - 1)
-            for candidate in (above, below):
-                if grid[candidate] == int(CellType.EMPTY):
-                    grid[candidate] = int(CellType.STORAGE)
-                    storage.append(candidate)
-
-    # --- stations ---------------------------------------------------------
-    station_row = height - 2
-    charging: list[Position] = []
-    for col in _spread(1, width - 2, config.n_charging_stations, edges_first=True):
-        grid[station_row, col] = int(CellType.CHARGING)
-        charging.append((station_row, col))
-
-    packing: list[Position] = []
-    # Packing stations sit between the chargers, with a margin so that a robot
-    # leaving a charger never starts on top of a station.
-    candidates = _spread(4, max(4, width - 5), config.n_packing_stations)
-    candidates += [c for c in range(1, width - 1) if c not in candidates]
-    for col in candidates:
-        if len(packing) == config.n_packing_stations:
-            break
-        if grid[station_row, col] == int(CellType.EMPTY):
-            grid[station_row, col] = int(CellType.PACKING)
-            packing.append((station_row, col))
-
-    if len(packing) < config.n_packing_stations:
-        raise ValueError("not enough free cells in the station row for packing stations")
-
-    layout = WarehouseLayout(
-        grid=grid,
-        storage_points=tuple(sorted(storage)),
-        packing_stations=tuple(sorted(packing)),
-        charging_stations=tuple(sorted(charging)),
-    )
-    validate_layout(layout)
-    return layout
-
-
-def _centre(starts: list[int], block_size: int, limit: int) -> list[int]:
-    """Shift a list of block start indices so the leftover gap is split evenly."""
-    if not starts:
-        return starts
-    leftover = limit - (starts[-1] + block_size - 1)
-    shift = max(0, leftover // 2)
-    return [s + shift for s in starts]
-
-
-def _spread(low: int, high: int, count: int, edges_first: bool = False) -> list[int]:
-    """Evenly spread count integer positions across the range [low, high]."""
-    if count <= 0:
-        return []
-    if count == 1:
-        return [(low + high) // 2]
-    if edges_first and count == 2:
-        return [low, high]
-    step = (high - low) / (count - 1)
-    return [int(round(low + i * step)) for i in range(count)]
-
-
-def validate_layout(layout: WarehouseLayout) -> None:
-    """Raise ValueError if the map is unusable for navigation.
-
-    A layout is only valid when every point of interest is walkable and all of
-    them belong to a single connected component - otherwise an episode could
-    generate a task that no planner (classical or learned) can ever complete,
-    which would silently corrupt the success-rate metric.
-    """
-    points = layout.storage_points + layout.packing_stations + layout.charging_stations
-    if not points:
-        raise ValueError("layout has no points of interest")
-    for pos in points:
-        if not layout.is_walkable(pos):
-            raise ValueError(f"point of interest {pos} is not walkable")
-
-    walkable = layout.walkable_mask()
-    connected = reachable_cells(walkable, layout.packing_stations[0])
-    unreachable = [p for p in points if p not in connected]
-    if unreachable:
-        raise ValueError(f"points unreachable from the packing station: {unreachable}")
-
-
-#: Grid dimensions accepted from a user-drawn (not procedurally generated)
-#: layout. The upper bound keeps a single API request cheap to simulate.
-MIN_CUSTOM_SIZE = 5
-MAX_CUSTOM_SIZE = 40
-
-
-def layout_from_grid(grid: Sequence[Sequence[int]]) -> WarehouseLayout:
-    """Build a :class:`WarehouseLayout` from a raw grid of cell-type integers.
-
-    This is the entry point for a hand-made warehouse:
-    unlike :func:`build_layout`, nothing is generated - every cell
-    value must already be one of :class:`CellType`, and storage/packing/
-    charging points are read directly off the grid instead of being placed by
-    the procedural layout algorithm. The same :func:`validate_layout` used for
-    generated layouts still runs, so a hand-drawn warehouse gets the same
-    connectivity and walkability guarantees as a procedural one.
-    """
-    # Rows are measured before NumPy sees them. np.asarray on a ragged grid
-    # raises "setting an array element with a sequence. The requested array has
-    # an inhomogeneous shape after 1 dimensions..." - a NumPy internal that
-    # travelled all the way out to the HTTP client as the body of a 404, next
-    # to siblings like "grid must be at least 5x5". Every message this function
-    # raises is read by a person, so this one is phrased too.
-    try:
-        widths = {len(row) for row in grid}
-    except TypeError as exc:
-        raise ValueError("grid must be a 2D array of cell-type integers") from exc
-    if len(widths) > 1:
-        raise ValueError(
-            "every row must have the same width; got widths "
-            f"{sorted(widths)}"
-        )
-
-    # OverflowError is caught alongside ValueError because a Python int too
-    # large for int64 raises the former, which is an ArithmeticError and so
-    # escaped every `except ValueError` between here and the HTTP layer: a grid
-    # of 2**63 answered POST /api/fleet/start with a 500. One cell value below that
-    # (2**63 - 1) was already rejected properly as an unknown cell type, so the
-    # only thing separating a clean 4xx from a server error was the width of an
-    # integer.
-    try:
-        array = np.asarray(grid, dtype=np.int64)
-    except (OverflowError, ValueError, TypeError) as exc:
-        raise ValueError(
-            "grid must contain only cell-type integers in "
-            f"{sorted(int(member) for member in CellType)}"
-        ) from exc
-    if array.ndim != 2:
-        raise ValueError("grid must be a 2D array of cell-type integers")
-    height, width = array.shape
-    if height < MIN_CUSTOM_SIZE or width < MIN_CUSTOM_SIZE:
-        raise ValueError(f"grid must be at least {MIN_CUSTOM_SIZE}x{MIN_CUSTOM_SIZE}")
-    if height > MAX_CUSTOM_SIZE or width > MAX_CUSTOM_SIZE:
-        raise ValueError(f"grid must be at most {MAX_CUSTOM_SIZE}x{MAX_CUSTOM_SIZE}")
-
-    valid_values = {int(member) for member in CellType}
-    used_values = set(np.unique(array).tolist())
-    unknown = used_values - valid_values
-    if unknown:
-        raise ValueError(f"grid contains unknown cell values: {sorted(unknown)}")
-
-    def points_of(cell_type: CellType) -> tuple[Position, ...]:
-        rows, cols = np.nonzero(array == int(cell_type))
-        return tuple(sorted((int(r), int(c)) for r, c in zip(rows, cols)))
-
-    storage = points_of(CellType.STORAGE)
-    packing = points_of(CellType.PACKING)
-    charging = points_of(CellType.CHARGING)
-    if not storage:
-        raise ValueError("layout needs at least one storage point")
-    if not packing:
-        raise ValueError("layout needs at least one packing station")
-    if not charging:
-        raise ValueError("layout needs at least one charging station")
-
-    layout = WarehouseLayout(
-        grid=array.astype(np.int8),
-        storage_points=storage,
-        packing_stations=packing,
-        charging_stations=charging,
-    )
-    validate_layout(layout)
-    return layout
+    def layout(self) -> dict:
+        floor = self.floor
+        return {
+            "name": floor.name,
+            "grid": floor.grid.tolist(),
+            "picks": [
+                {"cell": list(cell), "at": [round(float(v), 2) for v in floor.goals[k]]}
+                for k, cell in enumerate(floor.picks)
+            ],
+            "stations": [list(cell) for cell in floor.stations],
+            "docks": [list(cell) for cell in floor.docks],
+            "products": [PRODUCTS[p].to_dict() for p in PRODUCT_MIXES[self.setup.product_mix]],
+            "robot": spec.spec(),
+        }

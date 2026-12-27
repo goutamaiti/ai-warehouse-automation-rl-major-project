@@ -3,8 +3,11 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 
 import { textTexture } from './textures';
 
-/** Everything that moves, built from simple shapes. One metre is one grid cell,
- *  and every model faces +z. */
+/** Everything that moves, built from simple shapes at real size. Units are
+ *  metres and every model faces +z. */
+
+/** Height of the tray a robot carries products on. */
+export const TRAY = 0.238;
 
 const standard = (color, extra = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness: 0.65, metalness: 0.05, ...extra });
@@ -25,16 +28,18 @@ export function createKit(textures) {
   return {
     textures,
     geo: {
-      hull: new RoundedBoxGeometry(0.66, 0.2, 0.8, 3, 0.07),
-      skirt: new RoundedBoxGeometry(0.7, 0.07, 0.84, 2, 0.03),
-      strip: new RoundedBoxGeometry(0.675, 0.03, 0.815, 2, 0.014),
-      lid: new RoundedBoxGeometry(0.5, 0.03, 0.5, 2, 0.012),
-      wheel: cylinder(0.085, 0.07).rotateZ(Math.PI / 2),
-      lidar: cylinder(0.075, 0.07, 20),
-      lamp: box(0.13, 0.045, 0.02),
-      decal: new THREE.PlaneGeometry(0.3, 0.3).rotateX(-Math.PI / 2),
+      chassis: cylinder(0.162, 0.06, 40),
+      shell: cylinder(0.168, 0.026, 48),
+      bumper: new THREE.CylinderGeometry(0.171, 0.171, 0.055, 40, 1, true, -Math.PI / 2, Math.PI),
+      ring: new THREE.TorusGeometry(0.075, 0.007, 8, 40).rotateX(Math.PI / 2),
+      lidarFoot: cylinder(0.04, 0.03, 24),
+      lidar: cylinder(0.036, 0.045, 24),
+      lidarEye: box(0.03, 0.018, 0.012),
+      pole: cylinder(0.005, 0.135, 8),
+      tray: cylinder(0.165, 0.012, 48),
+      wheel: cylinder(0.036, 0.02, 24).rotateZ(Math.PI / 2),
+      decal: new THREE.PlaneGeometry(0.2, 0.2).rotateX(-Math.PI / 2),
       carton: box(0.42, 0.32, 0.42),
-      beam: new THREE.PlaneGeometry(1.1, 2).rotateX(-Math.PI / 2).translate(0, 0, 0.95),
       leg: box(0.1, 0.46, 0.12).translate(0, -0.23, 0),
       arm: box(0.08, 0.4, 0.09).translate(0, -0.18, 0),
       torso: new RoundedBoxGeometry(0.34, 0.44, 0.2, 2, 0.05),
@@ -42,36 +47,22 @@ export function createKit(textures) {
       head: new THREE.SphereGeometry(0.105, 16, 12),
       hat: new THREE.SphereGeometry(0.125, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2),
       brim: cylinder(0.15, 0.02, 20),
-      truckBody: new RoundedBoxGeometry(0.56, 0.4, 0.56, 2, 0.06),
-      post: box(0.04, 0.72, 0.04),
-      roof: box(0.52, 0.04, 0.42),
-      mast: box(0.05, 1.1, 0.06),
-      fork: box(0.07, 0.03, 0.34),
-      pallet: box(0.5, 0.07, 0.34),
-      load: box(0.44, 0.28, 0.3),
-      beacon: cylinder(0.045, 0.07, 12),
-      tyre: cylinder(0.12, 0.1).rotateZ(Math.PI / 2),
       bottle: cylinder(0.055, 0.24, 10),
-      hit: box(0.95, 0.9, 0.95),
+      hit: box(0.6, 0.5, 0.6),
     },
     mat: {
       dark: standard('#171b22', { roughness: 0.5 }),
       rubber: standard('#0d0f12', { roughness: 0.95 }),
       steel: standard('#9aa5b1', { metalness: 0.6, roughness: 0.35 }),
+      shell: standard('#e8ebee', { roughness: 0.4 }),
+      bumper: standard('#2a3038', { roughness: 0.55, side: THREE.DoubleSide }),
       lidar: standard('#0a0d12', { roughness: 0.15, metalness: 0.4 }),
-      headlamp: new THREE.MeshBasicMaterial({ color: '#f4fbff' }),
+      eye: new THREE.MeshBasicMaterial({ color: '#ef4444' }),
       carton: standard('#c39a63', { map: textures.carton }),
-      pallet: standard('#b08a55'),
       denim: standard('#26364f'),
       vest: standard('#f2600c', { emissive: '#f2600c', emissiveIntensity: 0.12 }),
       reflective: standard('#eef3f7', { emissive: '#ffffff', emissiveIntensity: 0.25 }),
       hat: standard('#f8fafc', { roughness: 0.35 }),
-      forklift: standard('#d9480f', { roughness: 0.4 }),
-      beacon: new THREE.MeshBasicMaterial({ color: '#ffae00' }),
-      beam: new THREE.MeshBasicMaterial({
-        color: '#dcefff', map: textures.glow, transparent: true, opacity: 0.35,
-        depthWrite: false, blending: THREE.AdditiveBlending,
-      }),
       hit: new THREE.MeshBasicMaterial({ visible: false }),
       skin: ['#8d5a3b', '#c68b5f', '#e0ac7e', '#5f3b26'].map((c) => standard(c)),
       product: {
@@ -127,41 +118,40 @@ export function createProduct(kit, product) {
   return group;
 }
 
+/** The iRobot Create 3 with its lidar, at its real size: 34 cm across, 19 cm to
+ *  the top of the lidar. Products ride on a tray above it, clear of the lidar's view. */
 export function createRobot(kit, id) {
   const { geo, mat } = kit;
   const root = new THREE.Group();
-  const body = new THREE.Group();
-  root.add(body);
-  // Paint and light strip are this robot's own: both change with its state.
-  const paint = standard('#20262f', { roughness: 0.35, metalness: 0.2 });
+  // The light ring is this robot's own: its colour shows what it is doing.
   const strip = new THREE.MeshBasicMaterial({ color: '#38bdf8' });
-  part(body, geo.skirt, mat.dark, 0, 0.09, 0);
-  part(body, geo.hull, paint, 0, 0.19, 0);
-  part(body, geo.strip, strip, 0, 0.15, 0, false);
-  const lift = new THREE.Group();
-  body.add(lift);
-  part(lift, geo.lid, mat.steel, 0, 0.305, -0.06);
+  part(root, geo.chassis, mat.dark, 0, 0.045, 0);
+  part(root, geo.shell, mat.shell, 0, 0.082, 0);
+  const bumper = part(root, geo.bumper, mat.bumper, 0, 0.05, 0);
+  bumper.castShadow = false;
+  part(root, geo.ring, strip, 0, 0.101, 0, false);
+  part(root, geo.lidarFoot, mat.dark, 0, 0.115, 0);
+  const lidar = part(root, geo.lidar, mat.lidar, 0, 0.16, 0);
+  part(lidar, geo.lidarEye, mat.eye, 0, 0, 0.034, false);
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) =>
+    part(root, geo.pole, mat.steel, sx * 0.095, 0.165, sz * 0.095)
+  );
+  part(root, geo.tray, mat.steel, 0, 0.232, 0);
   const decal = new THREE.MeshStandardMaterial({
     map: textTexture(String(id), { width: 128, height: 128, size: 92, ink: '#0b1220' }),
     transparent: true,
   });
-  part(lift, geo.decal, decal, 0, 0.323, -0.06, false);
-  part(body, geo.lidar, mat.lidar, 0, 0.32, 0.29);
-  [-0.21, 0.21].forEach((x) => part(body, geo.lamp, mat.headlamp, x, 0.215, 0.402, false));
-  const wheels = [];
-  [-0.31, 0.31].forEach((x) =>
-    [-0.24, 0.24].forEach((z) => wheels.push(part(body, geo.wheel, mat.rubber, x, 0.085, z)))
-  );
-  const beam = part(root, geo.beam, mat.beam, 0, 0.03, 0, false);
-  beam.receiveShadow = false;
+  part(root, geo.decal, decal, 0, 0.24, 0, false);
+  const wheels = [-0.1165, 0.1165].map((x) => part(root, geo.wheel, mat.rubber, x, 0.036, 0));
   const hit = new THREE.Mesh(geo.hit, mat.hit);
-  hit.position.y = 0.45;
+  hit.position.y = 0.25;
   hit.userData.robotId = id;
   root.add(hit);
   const cargo = new THREE.Group();
-  cargo.position.set(0, 0.32, -0.06);
-  lift.add(cargo);
-  return { root, body, paint, strip, wheels, beam, hit, cargo };
+  cargo.position.y = TRAY;
+  cargo.scale.setScalar(0.72);
+  root.add(cargo);
+  return { root, strip, wheels, lidar, hit, cargo };
 }
 
 export function createWorker(kit, id) {
@@ -182,32 +172,7 @@ export function createWorker(kit, id) {
   part(root, geo.head, skin, 0, 1.03, 0);
   part(root, geo.hat, mat.hat, 0, 1.06, 0);
   part(root, geo.brim, mat.hat, 0, 1.065, 0.03);
-  return { root, limbs, wheels: [], beacon: null };
-}
-
-export function createForklift(kit) {
-  const { geo, mat } = kit;
-  const root = new THREE.Group();
-  part(root, geo.truckBody, mat.forklift, 0, 0.32, -0.14);
-  [-0.23, 0.23].forEach((x) =>
-    [-0.32, 0.08].forEach((z) => part(root, geo.post, mat.dark, x, 0.84, z))
-  );
-  part(root, geo.roof, mat.dark, 0, 1.2, -0.12);
-  const beacon = part(root, geo.beacon, mat.beacon, 0, 1.26, -0.2, false);
-  // The driver, seen through the cage.
-  const torso = part(root, geo.torso, mat.vest, 0, 0.7, -0.16);
-  torso.scale.setScalar(0.8);
-  part(root, geo.head, mat.skin[1], 0, 0.97, -0.16);
-  part(root, geo.hat, mat.hat, 0, 0.99, -0.16);
-  [-0.14, 0.14].forEach((x) => {
-    part(root, geo.mast, mat.steel, x, 0.6, 0.18);
-    part(root, geo.fork, mat.steel, x, 0.12, 0.34);
-  });
-  part(root, geo.pallet, mat.pallet, 0, 0.17, 0.36);
-  part(root, geo.load, mat.carton, 0, 0.35, 0.36);
-  const wheels = [];
-  [-0.27, 0.27].forEach((x) =>
-    [-0.32, 0.08].forEach((z) => wheels.push(part(root, geo.tyre, mat.rubber, x, 0.12, z)))
-  );
-  return { root, limbs: [], wheels, beacon };
+  // Built at 1.18 m, drawn at 1.7 m.
+  root.scale.setScalar(1.44);
+  return { root, limbs };
 }
