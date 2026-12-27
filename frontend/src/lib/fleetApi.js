@@ -40,7 +40,7 @@ export function fleetHealth() {
 }
 
 /** Start a warehouse running. Replaces one already running. */
-export function startFleet({ scenario, nRobots, controller, seed, floor }) {
+export function startFleet({ scenario, nRobots, controller, seed, floor, settings = {} }) {
   return request(
     '/start',
     json({
@@ -49,6 +49,11 @@ export function startFleet({ scenario, nRobots, controller, seed, floor }) {
       controller,
       seed,
       floor,
+      n_traffic: settings.traffic,
+      start_battery: settings.startBattery,
+      order_every: settings.orderEvery,
+      urgent_share: settings.urgentShare,
+      product_mix: settings.productMix,
     })
   );
 }
@@ -63,8 +68,8 @@ export function fleetState() {
 
 /** Queue a product. The nearest idle robot takes it on the next tick;
  *  an urgent one is served before every waiting normal one. */
-export function addProduct({ pickup, dropoff, priority = 'normal' }) {
-  return request('/task', json({ pickup, dropoff, priority }));
+export function addProduct({ pickup, dropoff, priority = 'normal', product }) {
+  return request('/task', json({ pickup, dropoff, priority, product }));
 }
 
 /** Step the warehouse on without a live clock - used by the Step button. */

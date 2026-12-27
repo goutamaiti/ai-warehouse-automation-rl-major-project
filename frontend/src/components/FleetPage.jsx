@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import FleetCanvas from './FleetCanvas';
+import FloorGame, { SPEEDS } from './FloorGame';
 import { useMapTheme } from '../lib/mapTheme';
 import {
   addProduct,
@@ -60,6 +61,47 @@ const POLICY_RULES = ['default', 'dynamic_obstacles'];
 const driverAllows = (driverId, scenarioId) =>
   driverId !== 'ppo' || POLICY_RULES.includes(scenarioId);
 
+/** What each set of rules starts from; the settings below can then change it. */
+const RULE_DEFAULTS = {
+  default: { traffic: 0, startBattery: 100 },
+  dynamic_obstacles: { traffic: 8, startBattery: 100 },
+  battery_tuned: { traffic: 0, startBattery: 45 },
+  battery_large_floor: { traffic: 0, startBattery: 45 },
+};
+
+/** The most people and forklifts offered. In 800-step trials with the route
+ *  planner no floor jammed at these numbers; at 20 on the small floor one did. */
+const TRAFFIC_LIMIT = { default: 12, rmfs: 25 };
+
+const ORDER_FLOWS = [
+  { every: 0, label: 'Only when I add them' },
+  { every: 20, label: 'Quiet, one every 20 steps' },
+  { every: 12, label: 'Steady, one every 12 steps' },
+  { every: 6, label: 'Busy, one every 6 steps' },
+];
+
+const URGENT_SHARES = [
+  { share: 0, label: 'None' },
+  { share: 0.2, label: '1 in 5' },
+  { share: 0.5, label: 'Half' },
+];
+
+const PRODUCT_MIXES = [
+  { id: 'mixed', label: 'A mix, 1 to 20 kg' },
+  { id: 'light', label: 'Light, 1 to 3 kg' },
+  { id: 'heavy', label: 'Heavy, 9 to 20 kg' },
+];
+
+const VIEW_KEY = 'warehouse-floor-view';
+
+function savedView() {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'map' ? 'map' : '3d';
+  } catch {
+    return '3d';
+  }
+}
+
 /** The one-click example: a floor and battery that were measured to work. */
 const EXAMPLE = {
   floor: 'rmfs',
@@ -67,6 +109,7 @@ const EXAMPLE = {
   nRobots: 10,
   orders: 20,
   controller: 'astar',
+  settings: { traffic: 8, startBattery: 45, orderEvery: 12, urgentShare: 0.2, productMix: 'mixed' },
 };
 
 /** What a request is doing right now, in words, from the frame alone. */
@@ -91,7 +134,8 @@ function stopMessage(reason, driver) {
 }
 
 /** Every product ever queued, in the order it was added, ticked off once delivered. */
-function QueueTable({ requests, robots }) {
+function QueueTable({ requests, robots, products = [] }) {
+  const names = Object.fromEntries(products.map((p) => [p.id, p.label]));
   if (!requests?.length) {
     return (
       <p className="queue-empty">
@@ -112,6 +156,7 @@ function QueueTable({ requests, robots }) {
             <tr>
               <th aria-label="delivered" />
               <th>#</th>
+              <th>Product</th>
               <th>Robot</th>
               <th>Status</th>
             </tr>
@@ -128,6 +173,7 @@ function QueueTable({ requests, robots }) {
                     {request.id}
                     {request.priority === 'urgent' ? <span className="queue-urgent">urgent</span> : null}
                   </td>
+                  <td>{names[request.product] ?? 'Package'}</td>
                   <td>{request.robot_id ?? '—'}</td>
                   <td className="queue-status">{requestStatus(request, robots)}</td>
                 </tr>
@@ -168,6 +214,27 @@ export default function FleetPage() {
   const [lastAdded, setLastAdded] = useState(null);
   const [priority, setPriority] = useState('normal');
 
+  const [settings, setSettings] = useState({
+    ...RULE_DEFAULTS.default, orderEvery: 12, urgentShare: 0.2, productMix: 'mixed',
+  });
+  const [view, setView] = useState(savedView);
+  const [speed, setSpeed] = useState('normal');
+
+  const chooseView = (next) => {
+    setView(next);
+    try {
+      localStorage.setItem(VIEW_KEY, next);
+    } catch {
+      // Private window: the choice still works this visit.
+    }
+  };
+  const change = (part) => setSettings((now) => ({ ...now, ...part }));
+  /** New rules bring their own traffic and charge, which can then be changed. */
+  const chooseRules = (next) => {
+    setScenario(next);
+    change(RULE_DEFAULTS[next]);
+  };
+
   const closeStream = useRef(null);
 
   const stopStream = useCallback(() => {
@@ -206,20 +273,31 @@ export default function FleetPage() {
   };
 
   const onStart = () =>
-    guard(() => startFloor({ scenario, nRobots: Number(nRobots), floor, controller: driver }));
+    guard(async () => {
+      await startFloor({ scenario, nRobots: Number(nRobots), floor, controller: driver, settings });
+      if (view === '3d') play();
+    });
 
   /** Random pick points and stations, so nobody has to read coordinates. */
-  const addOrders = async (floorLayout, count) => {
+  const addOrders = async (floorLayout, count, level = priority) => {
     const pickups = floorLayout.pickup_choices ?? [];
     const dropoffs = floorLayout.dropoff_choices ?? [];
     const pick = (cells) => cells[Math.floor(Math.random() * cells.length)];
     for (let i = 0; i < count; i += 1) {
-      await addProduct({ pickup: pick(pickups), dropoff: pick(dropoffs), priority });
+      await addProduct({
+        pickup: pick(pickups),
+        dropoff: pick(dropoffs),
+        priority: level,
+        product: pick(floorLayout.products).id,
+      });
     }
     setFrame(await fleetState());
   };
 
-  const onAddOrders = (count) => guard(() => addOrders(layout, count));
+  const onAddOrders = (count, level) => guard(() => addOrders(layout, count, level));
+
+  const onOrderFrom = (cell) =>
+    guard(() => addOrders({ ...layout, pickup_choices: [cell] }, 1));
 
   const onExample = () =>
     guard(async () => {
@@ -227,6 +305,7 @@ export default function FleetPage() {
       setScenario(EXAMPLE.scenario);
       setNRobots(EXAMPLE.nRobots);
       setDriver(EXAMPLE.controller);
+      setSettings(EXAMPLE.settings);
       const floorLayout = await startFloor(EXAMPLE);
       await addOrders(floorLayout, EXAMPLE.orders);
       play();
@@ -241,11 +320,12 @@ export default function FleetPage() {
       setLayout(null);
     });
 
-  const play = () => {
+  const play = (pace = speed) => {
+    closeStream.current?.();
     setError(null);
     setPlaying(true);
     closeStream.current = streamFleet({
-      tickSeconds: 0.12,
+      tickSeconds: SPEEDS.find((s) => s.id === pace).seconds,
       onFrame: (next) => {
         setFrame(next);
         // The server ends the stream when a floor stops. Stop listening first,
@@ -261,6 +341,11 @@ export default function FleetPage() {
 
   const onPlay = () => (playing ? stopStream() : play());
 
+  const onSpeed = (next) => {
+    setSpeed(next);
+    if (playing) play(next);
+  };
+
   const onStep = (ticks) =>
     guard(async () => {
       const next = await advanceFleet(ticks);
@@ -274,6 +359,7 @@ export default function FleetPage() {
         pickup: [Number(pickup.row), Number(pickup.col)],
         dropoff: [Number(dropoff.row), Number(dropoff.col)],
         priority,
+        product: layout.products[Math.floor(Math.random() * layout.products.length)].id,
       });
       setLastAdded(result.request);
       // Show it immediately rather than waiting for the next frame, so adding
@@ -339,7 +425,8 @@ export default function FleetPage() {
             onChange={(event) => {
               const next = event.target.value;
               setFloor(next);
-              if (!supports(next, scenario)) setScenario('default');
+              if (!supports(next, scenario)) chooseRules('default');
+              else change({ traffic: Math.min(settings.traffic, TRAFFIC_LIMIT[next]) });
               if (!supportsDriver(next, driver)) setDriver('astar');
             }}
             disabled={running}
@@ -358,7 +445,7 @@ export default function FleetPage() {
             onChange={(event) => {
               const next = event.target.value;
               setDriver(next);
-              if (!driverAllows(next, scenario)) setScenario('default');
+              if (!driverAllows(next, scenario)) chooseRules('default');
             }}
             disabled={running}
           >
@@ -373,7 +460,7 @@ export default function FleetPage() {
           Battery and traffic
           <select
             value={scenario}
-            onChange={(event) => setScenario(event.target.value)}
+            onChange={(event) => chooseRules(event.target.value)}
             disabled={running}
           >
             {SCENARIOS.map((option) => (
@@ -413,7 +500,7 @@ export default function FleetPage() {
             </button>
             {/* The floor, rules and robot count are fixed while a floor runs.
                 Greyed out with no reason given, that read as a broken page. */}
-            <span className="floor-hint">Stop to change the floor, battery or robots.</span>
+            <span className="floor-hint">Stop to change the floor, robots or settings.</span>
           </>
         ) : (
           <button type="button" onClick={onStart} disabled={busy}>
@@ -421,6 +508,49 @@ export default function FleetPage() {
           </button>
         )}
       </div>
+
+      {running ? null : <fieldset className="floor-settings">
+        <legend>Warehouse settings</legend>
+        <label>
+          People and forklifts: {settings.traffic}
+          <input
+            type="range" min="0" max={TRAFFIC_LIMIT[floor]} value={settings.traffic}
+            onChange={(event) => change({ traffic: Number(event.target.value) })}
+          />
+        </label>
+        <label>
+          Starting charge: {settings.startBattery}%
+          <input
+            type="range" min="20" max="100" step="5" value={settings.startBattery}
+            onChange={(event) => change({ startBattery: Number(event.target.value) })}
+          />
+        </label>
+        <label>
+          New orders
+          <select
+            value={settings.orderEvery}
+            onChange={(event) => change({ orderEvery: Number(event.target.value) })}
+          >
+            {ORDER_FLOWS.map(({ every, label }) => <option key={every} value={every}>{label}</option>)}
+          </select>
+        </label>
+        <label>
+          Urgent orders
+          <select
+            value={settings.urgentShare}
+            onChange={(event) => change({ urgentShare: Number(event.target.value) })}
+          >
+            {URGENT_SHARES.map(({ share, label }) => <option key={share} value={share}>{label}</option>)}
+          </select>
+        </label>
+        <label>
+          Products
+          <select value={settings.productMix} onChange={(event) => change({ productMix: event.target.value })}>
+            {PRODUCT_MIXES.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </label>
+        <p>A heavier product drains the battery faster while it is carried: 2% more per kg, an assumed figure.</p>
+      </fieldset>}
 
       {driver === 'ppo' ? (
         <p className="floor-note">
@@ -454,17 +584,39 @@ export default function FleetPage() {
       ) : null}
 
       {running && layout ? (
+        <div className="view-switch" role="group" aria-label="View">
+          <button type="button" aria-pressed={view === '3d'} onClick={() => chooseView('3d')}>3D warehouse</button>
+          <button type="button" aria-pressed={view === 'map'} onClick={() => chooseView('map')}>Map</button>
+        </div>
+      ) : null}
+      {running && layout && view === '3d' ? (
+        <FloorGame
+          layout={layout}
+          frame={frame}
+          playing={playing}
+          stopped={stopped}
+          busy={busy}
+          speed={speed}
+          onSpeed={onSpeed}
+          onPlay={onPlay}
+          onAddOrders={onAddOrders}
+          onOrderFrom={onOrderFrom}
+          onUseMap={() => chooseView('map')}
+        />
+      ) : null}
+
+      {running && layout ? (
         <div className="floor-body">
           <div className="floor-main">
-            <FleetCanvas layout={layout} frame={frame} highlight={highlight} />
-            <ul className="floor-legend">
+            {view === 'map' ? <FleetCanvas layout={layout} frame={frame} highlight={highlight} /> : null}
+            {view === 'map' ? <ul className="floor-legend">
               <li><span className="dot" style={{ background: mapInk.robot, borderColor: mapInk.robotOutline }} /> empty robot</li>
               <li><span className="dot" style={{ background: mapInk.robotCarrying, borderColor: mapInk.robotOutline }} /> carrying</li>
               <li><span className="dot" style={{ background: mapInk.robotDead, borderColor: mapInk.robotDead }} /> out of charge</li>
               <li><span className="dot square" style={{ background: mapInk.activePickup, borderColor: mapInk.activePickup }} /> order waiting</li>
               <li><span className="dot" style={{ background: mapInk.obstacle, borderColor: mapInk.obstacle }} /> moving traffic</li>
-            </ul>
-            <QueueTable requests={frame?.requests} robots={frame?.robots ?? []} />
+            </ul> : null}
+            <QueueTable requests={frame?.requests} robots={frame?.robots ?? []} products={layout.products} />
           </div>
 
           <aside className="floor-side">

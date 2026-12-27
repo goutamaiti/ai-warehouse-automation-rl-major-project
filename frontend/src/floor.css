@@ -536,3 +536,344 @@
     align-items: start;
   }
 }
+
+/* ----------------------------------------------------- warehouse settings */
+
+.floor-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.85rem 1.4rem;
+  margin: 0 0 1.5rem;
+  padding: 0.9rem 1rem 1rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
+}
+
+.floor-settings legend {
+  padding: 0 0.4rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.floor-settings label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 10.5rem;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+
+.floor-settings input[type='range'] {
+  height: 2rem;
+  accent-color: var(--accent);
+}
+
+.floor-settings p {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+
+.view-switch {
+  display: inline-flex;
+  gap: 2px;
+  margin-bottom: 0.75rem;
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.floor .view-switch button {
+  border-color: transparent;
+  background: transparent;
+  padding: 0.35rem 0.8rem;
+}
+
+.floor .view-switch button[aria-pressed='true'] {
+  background: var(--paper-raised);
+  border-color: var(--rule);
+}
+
+/* ------------------------------------------------------- the 3D warehouse */
+
+/* The panels lie on the picture, so they keep one dark skin in both themes. */
+.game {
+  position: relative;
+  height: clamp(460px, 76vh, 900px);
+  margin-bottom: 1.5rem;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: #14243c;
+  color: #f1f5f9;
+}
+
+.game:fullscreen {
+  height: 100vh;
+  border-radius: 0;
+}
+
+.game-stage,
+.game-stage canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  outline: none;
+  touch-action: none;
+}
+
+.game-stage:has(canvas:focus-visible) {
+  box-shadow: inset 0 0 0 3px var(--accent);
+  z-index: 1;
+  pointer-events: auto;
+}
+
+.game-loading,
+.game-failed {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.8rem;
+  margin: 0;
+}
+
+.game-panel {
+  position: absolute;
+  z-index: 2;
+  margin: 0;
+  border-radius: var(--radius-sm);
+  background: rgba(11, 18, 32, 0.82);
+}
+
+.floor .game button,
+.floor .game select {
+  color: #f1f5f9;
+  background: rgba(148, 163, 184, 0.18);
+  border-color: transparent;
+}
+
+.floor .game option {
+  color: #0f172a;
+  background: #ffffff;
+}
+
+.floor .game button:hover:not(:disabled, [aria-pressed='true']) {
+  background: rgba(148, 163, 184, 0.34);
+}
+
+.floor .game button.primary,
+.floor .game button.primary:hover:not(:disabled) {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.floor .game button:focus-visible,
+.floor .game select:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 1px;
+}
+
+.game-score {
+  top: 12px;
+  left: 12px;
+  display: flex;
+  gap: 1.3rem;
+  padding: 0.55rem 0.95rem 0.6rem;
+}
+
+.game-score dt,
+.robot-card dt {
+  font-size: 0.74rem;
+  color: #a3b1c6;
+}
+
+.game-score dd {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.game-views {
+  top: 12px;
+  right: 12px;
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+}
+
+.game-views > div {
+  display: flex;
+  gap: 2px;
+}
+
+.floor .game-views button {
+  padding: 0.4rem 0.7rem;
+  font-size: 0.82rem;
+}
+
+.floor .game-views button[aria-pressed='true'] {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.game-tip {
+  left: 12px;
+  bottom: 12px;
+  max-width: 17rem;
+  padding: 0.6rem 0.8rem;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #cbd5e1;
+}
+
+.robot-card {
+  left: 12px;
+  bottom: 12px;
+  width: 16.5rem;
+  padding: 0.75rem 0.9rem 0.85rem;
+  font-size: 0.84rem;
+}
+
+.robot-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.robot-card-top strong {
+  font-family: var(--display);
+  font-size: 1.1rem;
+}
+
+.floor .robot-card-top button {
+  padding: 0.2rem 0.55rem;
+  font-size: 0.76rem;
+}
+
+.robot-card p {
+  margin: 0.15rem 0 0.6rem;
+  color: #cbd5e1;
+}
+
+.robot-battery {
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: rgba(148, 163, 184, 0.3);
+}
+
+.robot-battery span {
+  display: block;
+  height: 100%;
+  background: #4ade80;
+}
+
+.robot-battery.is-low span {
+  background: #fbbf24;
+}
+
+.robot-battery.is-critical span {
+  background: #f87171;
+}
+
+.robot-card dl {
+  margin: 0.6rem 0 0;
+}
+
+.robot-card dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.robot-card dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.game-map {
+  position: absolute;
+  z-index: 2;
+  right: 12px;
+  bottom: 12px;
+  width: 238px;
+}
+
+.game-map .floor-canvas {
+  padding: 4px;
+  border: 0;
+  justify-content: flex-end;
+  background: none;
+}
+
+.game-actions {
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  white-space: nowrap;
+}
+
+.floor .game-actions label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  color: #cbd5e1;
+}
+
+@media (max-width: 1100px) {
+  .game-map {
+    display: none;
+  }
+
+  .game-views {
+    top: 78px;
+    right: auto;
+    left: 12px;
+    flex-wrap: wrap;
+    max-width: calc(100% - 24px);
+  }
+
+  .game-tip {
+    display: none;
+  }
+
+  .robot-card {
+    bottom: 72px;
+  }
+}
+
+@media (max-width: 640px) {
+  .game-score {
+    gap: 0.9rem;
+  }
+
+  .game-actions {
+    left: 12px;
+    right: 12px;
+    transform: none;
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+
+  .robot-card {
+    bottom: 118px;
+  }
+
+  .robot-card dl {
+    display: none;
+  }
+}
