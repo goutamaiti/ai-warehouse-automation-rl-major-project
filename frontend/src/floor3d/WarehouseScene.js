@@ -451,11 +451,15 @@ export class WarehouseScene {
     if (!station) return;
     const parcel = createProduct(this.kit, mover.product);
     this.scene.add(parcel);
-    const note = new Plate(256, 72, 0.5);
+    const note = new Plate(256, 72, 0.3);
     signPlate(note, { title: 'Delivered', colour: '#15803d' });
     this.scene.add(note.sprite);
+    // One note per station: a second delivery replaces the first one's.
+    this.effects.forEach((effect) => { if (effect.station === station) effect.note.sprite.visible = false; });
     this.effects.push({
       age: 0,
+      station,
+      note,
       update: (age) => {
         const rise = Math.min(1, age / 0.6);
         const ride = Math.max(0, age - 0.6) * 1.1;
