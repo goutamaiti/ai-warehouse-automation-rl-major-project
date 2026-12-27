@@ -1,7 +1,8 @@
 """The warehouse floors.
 
 ``small`` and ``large`` are invented and drawn as text below. ``fort_pierce`` is a
-true-size slice of a real building, built in :mod:`simulation.fort_pierce`.
+true-size slice of a real building, built in :mod:`simulation.fort_pierce`. Any
+other name is a design saved in ``data/floors`` (see :mod:`simulation.designs`).
 
 In the drawn floors one character is one square metre.
 
@@ -22,7 +23,7 @@ from functools import cached_property, lru_cache
 
 import numpy as np
 
-from . import fort_pierce
+from . import designs, fort_pierce
 
 SMALL = """
 #####################
@@ -178,10 +179,12 @@ def _fort_pierce() -> Floor:
     )
 
 
-@lru_cache(maxsize=None)
+@lru_cache(maxsize=16)
 def get_floor(name: str) -> Floor:
     if name in ("small", "large"):
         return _drawn(name, {"small": SMALL, "large": LARGE}[name])
     if name == "fort_pierce":
         return _fort_pierce()
-    raise ValueError(f"unknown floor {name!r}; expected 'small', 'large' or 'fort_pierce'")
+    if (text := designs.load(name)) is not None:
+        return _drawn(name, text)
+    raise ValueError(f"unknown floor {name!r}; expected 'small', 'large', 'fort_pierce' or a saved design")

@@ -3,5 +3,6 @@ numpy>=1.26
 numba>=0.60                 # compiles the motion and lidar code
 fastapi>=0.110
 uvicorn[standard]>=0.29
+pillow>=10.1                # reads floor plans from pictures
 pytest>=8.0
 httpx>=0.27                 # used by the server's tests

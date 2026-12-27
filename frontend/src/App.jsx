@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import DetailsPanel from './components/DetailsPanel';
+import FloorLab from './components/FloorLab';
 import OrderForm from './components/OrderForm';
 import SetupPanel from './components/SetupPanel';
 import Stage, { StageGuard } from './components/Stage';
 import { loadRecording } from './lib/recording';
-import { DRIVERS, FIRST_SETUP } from './lib/setup';
+import { DRIVERS, FIRST_SETUP, allFloors, changeSetup } from './lib/setup';
 import {
-  addOrder, addRandomOrders, connect, skipAhead, startFloor, stopFloor, streamFloor, watchRobot,
+  addOrder, addRandomOrders, connect, listFloors, skipAhead, startFloor, stopFloor, streamFloor, watchRobot,
 } from './lib/simulator';
 
 /** Warehouse seconds per real second. A battery lasts hours, so 1× shows how the
@@ -61,6 +62,9 @@ export default function App() {
   const [open, setOpen] = useState({ setup: false, details: WIDE.matches });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  // New floors: what is saved in the simulator, and whether their page is open.
+  const [designs, setDesigns] = useState({ floors: [], styles: [] });
+  const [lab, setLab] = useState(false);
 
   const layout = live?.layout ?? recording?.layout;
   const frame = useMemo(
@@ -81,6 +85,16 @@ export default function App() {
     window.addEventListener('focus', look);
     return () => window.removeEventListener('focus', look);
   }, []);
+
+  const loadDesigns = useCallback(async () => {
+    const found = await listFloors();
+    setDesigns(found);
+    return found.floors;
+  }, []);
+
+  useEffect(() => {
+    if (connected) loadDesigns().catch((problem) => setError(problem.message));
+  }, [connected, loadDesigns]);
 
   useEffect(() => {
     const onChange = () => {
@@ -150,15 +164,28 @@ export default function App() {
 
   const show = (frame) => setLive((now) => now && { ...now, frame });
 
-  const onStart = () =>
+  const start = (chosen) =>
     guard(async () => {
       setPlaying(false);
-      const started = await startFloor(setup);
+      const started = await startFloor(chosen);
       showFloor();
-      setLive({ run: Date.now(), layout: started.layout, frame: started.frame, setup });
+      setLive({ run: Date.now(), layout: started.layout, frame: started.frame, setup: chosen });
       setPlaying(true);
       setOpen((now) => ({ ...now, setup: false }));
     });
+
+  const onStart = () => start(live?.setup ?? setup);
+
+  const closeLab = useCallback(() => setLab(false), []);
+
+  const onWatchFloor = (floor) => {
+    const chosen = changeSetup(
+      { ...setup, driver: 'learned' }, { floor: floor.id, robots: floor.robots }, allFloors(designs.floors)
+    );
+    setSetup(chosen);
+    setLab(false);
+    start(chosen);
+  };
 
   const onStop = () =>
     guard(async () => {
@@ -253,9 +280,13 @@ export default function App() {
                 <p>Live run: {runs.robots} robots, {runs.driver}.</p>
                 <p className="note">{DRIVERS.find(({ id }) => id === live.setup.driver).note}</p>
                 <button type="button" onClick={onStop} disabled={busy}>Stop and change the set-up</button>
+                <button type="button" onClick={() => setLab(true)}>New floors and tests</button>
               </div>
             ) : (
-              <SetupPanel setup={setup} onChange={setSetup} connected={connected} busy={busy} onStart={onStart} />
+              <SetupPanel
+                setup={setup} floors={allFloors(designs.floors)} onChange={setSetup} connected={connected} busy={busy}
+                onStart={onStart} onNewFloor={() => setLab(true)}
+              />
             )}
           </div>
         ) : null}
@@ -318,6 +349,13 @@ export default function App() {
           <button type="button" aria-pressed={night} onClick={() => setNight(!night)}>Night</button>
         </div>
       </div>
+
+      {lab ? (
+        <FloorLab
+          floors={designs.floors} styles={designs.styles} onSaved={loadDesigns} onOpen={onWatchFloor}
+          onClose={closeLab}
+        />
+      ) : null}
     </main>
   );
 }

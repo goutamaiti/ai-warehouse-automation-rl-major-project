@@ -1,10 +1,12 @@
 # data/
 
-Output of real runs of the simulator. Nothing here is written by hand.
+Output of real runs of the simulator. Only the floors can be drawn by hand.
 
 | Path | Written by | Contents |
 |---|---|---|
 | `results/drivers.md`, `drivers.json` | `scripts/evaluate.py` | The learned and classical drivers on the same warehouses |
+| `floors/*.txt` | The site, or `python -m scripts.floors` | New floors, one character to a square metre. No driver was trained on them |
+| `results/floors/` | `python -m scripts.floors test` | The trained driver on those floors, without retraining |
 | `training/driver_seed*.json` | `python -m training.train` | Learning curve of each training run |
 | `recorded_run.json` | `scripts/record_run.py` | The run the site plays when no simulator is running |
 
