@@ -17,35 +17,18 @@ from gymnasium.spaces import Box
 
 from drivers.view import LOOK_BACK, SEE, SIZE, hide_rear, view
 from simulation.core import (
-    CLEAR, HIT_PERSON, HIT_ROBOT, P_X, P_Y, PERSON_COLUMNS, move, place_people, rack_gap, random, scan,
+    CLEAR, P_X, P_Y, PERSON_COLUMNS, move, place_people, rack_gap, random, scan,
 )
 from simulation.floors import get_floor
+from simulation.rewards import (
+    ARRIVAL, ARRIVAL_TERM, ARRIVE_SPEED, ARRIVE_WITHIN, GIVE_UP, GIVE_UP_GAIN, STUCK, STUCK_TERM,
+    TERMS, scan_terms,
+)
 from simulation.robot import MAX_REVERSE, MAX_SPEED, MAX_TURN, RADIUS, RAYS, SAFE_SPEED
 from simulation.routes import FAR, FINE, distance, distance_maps
 
 ROBOTS = 12
 PEOPLE = 8
-
-#: A robot has arrived when it is this close to its goal and nearly standing.
-ARRIVE_WITHIN = 0.15
-ARRIVE_SPEED = 0.15
-
-#: Scans a robot may go without getting closer to its goal before it is taken off
-#: the floor and put somewhere else (45 s).
-GIVE_UP = 225
-GIVE_UP_GAIN = 0.3
-
-# --- reward, per scan ---------------------------------------------------------
-PROGRESS = 1.0        # per metre closer along the route
-ARRIVAL = 2.0
-TIME = 0.02
-TOUCH_RACK = 0.4
-TOUCH_ROBOT = 0.6
-TOUCH_PERSON = 1.2
-CLOSE = 0.12          # at contact, falling to 0 at CLOSE_GAP
-CLOSE_GAP = 0.08
-JERK = 0.01           # for swinging from one full turn to the other
-STUCK = 3.0
 
 DELIVERED, TOUCHES, STUCKS, DRIVEN = range(4)
 
@@ -100,6 +83,7 @@ def _step(
         limits = np.empty(robots)
         before = np.empty(robots)
         contacts = np.zeros(robots, dtype=np.int64)
+        terms = np.empty(len(TERMS))
         for i in range(robots):
             a = min(max(action[e, i, 0], -1.0), 1.0)
             b = min(max(action[e, i, 1], -1.0), 1.0)
@@ -117,18 +101,12 @@ def _step(
                 continue
             now = distance(fields[goal[e, i]], pose[e, i, 0], pose[e, i, 1])
             tally[e, DRIVEN] += abs(vel[e, i, 0]) * 0.2
-            r = PROGRESS * (before[i] - now) - TIME
             turn = command[i, 1] / MAX_TURN
-            r -= JERK * ((turn - last_turn[e, i]) / 2) ** 2
+            nearest = scans[e, i, clock[e] % (LOOK_BACK + 1)].min()
+            scan_terms(terms, before[i], now, turn, last_turn[e, i], contacts[i], nearest)
             last_turn[e, i] = turn
             if contacts[i] != CLEAR:
                 tally[e, TOUCHES] += 1
-                r -= (
-                    TOUCH_PERSON if contacts[i] == HIT_PERSON
-                    else TOUCH_ROBOT if contacts[i] == HIT_ROBOT else TOUCH_RACK
-                )
-            nearest = scans[e, i, clock[e] % (LOOK_BACK + 1)].min()
-            r -= CLOSE * max(0.0, 1 - max(0.0, nearest - RADIUS) / CLOSE_GAP)
             if now < best[e, i] - GIVE_UP_GAIN:
                 best[e, i] = now
                 since[e, i] = 0
@@ -137,7 +115,7 @@ def _step(
             gx, gy = goals[goal[e, i]]
             off = math.sqrt((pose[e, i, 0] - gx) ** 2 + (pose[e, i, 1] - gy) ** 2)
             if off < ARRIVE_WITHIN and abs(vel[e, i, 0]) < ARRIVE_SPEED:
-                r += ARRIVAL
+                terms[ARRIVAL_TERM] = ARRIVAL
                 held[e, i] = 5 + int(random(state) * 20)
                 if stage[e, i] == 0:
                     load[e, i] = random(state) * 9.0
@@ -150,13 +128,13 @@ def _step(
                 goal[e, i] = _pick_goal(stage[e, i], counts[e], first[e], i, state)
                 best[e, i], since[e, i] = 1e9, 0
             elif since[e, i] > GIVE_UP:
-                r -= STUCK
+                terms[STUCK_TERM] = -STUCK
                 tally[e, STUCKS] += 1
                 done[e, i] = True
                 _place(solid[e], pose[e], i, crowd, state)
                 vel[e, i] = 0.0
                 best[e, i], since[e, i] = 1e9, 0
-            reward[e, i] = r
+            reward[e, i] = terms.sum()
         _look(e, solid, fields, goals, pose, vel, crowd, limit, front, state, goal, held, load,
               scans, clock, done, obs)
 

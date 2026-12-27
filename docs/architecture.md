@@ -31,7 +31,9 @@
 | The trained driver, run on NumPy | `drivers/learned.py`, `drivers/models/` |
 | The dynamic window driver | `drivers/classical.py` |
 | The A* driver | `drivers/astar.py` |
-| Reward and training | `training/` |
+| The reward, term by term, for training and for watching | `simulation/rewards.py` |
+| Why a watched robot drives as it does | `drivers/insight.py`, and `explain` in each driver |
+| Training | `training/` |
 | The live server, one warehouse at a time | `backend/main.py` |
 | The 3D scene, which draws frames and decides nothing | `frontend/src/floor3d/` |
 | Panels over the scene | `frontend/src/App.jsx`, `frontend/src/components/` |
@@ -52,8 +54,31 @@ simulation.
 | `GET /api/stream?speed=4` | Frames, for as long as someone listens |
 | `POST /api/order`, `/api/orders` | Add one chosen order, or some random ones |
 | `POST /api/skip` | Run some minutes ahead at full speed |
-| `POST /api/watch` | Add one robot's lidar scan and route to every frame |
+| `POST /api/watch` | Add one robot's lidar scan, route, reasons and reward to every frame |
 | `GET /api/state`, `POST /api/stop` | The frame now; stop |
+
+## What a robot sees, and why it drives as it does
+
+Selecting a robot in a live run opens a panel with three parts.
+
+**Its scan**, seen from above with its nose up, to 6 m. That is as far as the trained
+driver looks; the lidar itself reaches 12 m.
+
+**What drives its command.** A network gives no reasons. Instead the driver is asked
+again with one thing taken away, and the difference in its command is how much that
+thing mattered: the whole scan emptied, everything standing still (the older scan
+replaced with the present one), its way straight ahead, and 40° of the scan emptied
+around each direction in turn (the outer ring). The sentence names the larger of scan and route, and for the
+scan the nearest thing in the 40° that change the command most. This is an interpretation: each test
+changes one thing at a time, so things that matter only together can be missed. The
+two planning drivers get the scan tests only. Words such as "person" come from the
+simulation; the robot gets distances. The policy's own randomness from training is the
+same everywhere, so it says nothing about how sure the network is and is not shown.
+
+**Its reward**: the training reward, counted on the live floor by the same code. No
+driver reads it while driving and nothing is learned from it there. In training a robot
+that is stuck for 45 s is moved elsewhere; on the live floor it stays and pays again
+after another 45 s. For the planning drivers it is only a score.
 
 ## Reproducing a run
 

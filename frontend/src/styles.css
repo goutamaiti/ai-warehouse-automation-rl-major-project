@@ -186,3 +186,38 @@ button.link { border: 0; background: none; padding: 0; min-height: 0; text-align
   .side.is-closed h2 { display: none; }
   .side.right.is-closed { padding: 6px; }
 }
+
+/* What one robot sees, decides and earns. It sits under the closed set-up panel. */
+.mind { top: 68px; max-height: calc(100% - 80px); }
+.mind h3 { display: flex; justify-content: space-between; margin: 14px 0 4px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 15px; font-weight: 650; }
+.mind .figures { margin: 6px 0; font-size: 14px; }
+.mind .figures dd { white-space: nowrap; }
+
+.scope { display: block; width: 100%; max-width: 276px; margin: 0 auto 4px; }
+.scope .ground { fill: var(--line); opacity: 0.55; }
+.scope .clear { fill: var(--field); }
+.scope .ring { fill: none; stroke: var(--line); stroke-width: 0.04; }
+.scope .way { fill: none; stroke: var(--accent); stroke-width: 0.1; stroke-dasharray: 0.2 0.2; }
+.scope .hit { fill: var(--ink); }
+.scope .weight { fill: var(--accent); }
+.scope .body { fill: var(--accent); stroke: var(--field); stroke-width: 0.06; }
+.scope text { font-size: 0.55px; fill: var(--quiet); }
+
+.changes { margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.changes li { display: grid; grid-template-columns: 44px 1fr; gap: 6px; padding: 2px 0; }
+.changes time, .changes i { color: var(--quiet); font-style: normal; }
+
+.bars { margin: 0 0 6px; }
+.bars svg { display: block; width: 100%; }
+.bars .gain { fill: var(--accent); }
+.bars .loss { fill: var(--alert); }
+.bars line { stroke: var(--quiet); stroke-width: 1; }
+
+.terms { width: 100%; margin-bottom: 8px; border-collapse: collapse; font-size: 14px; }
+.terms th { font-weight: 400; color: var(--quiet); }
+.terms :is(th, td) { padding: 2px 0; text-align: right; }
+.terms :is(th, td):first-child { text-align: left; }
+
+@media (max-width: 999px) {
+  .mind { top: 12px; }
+}

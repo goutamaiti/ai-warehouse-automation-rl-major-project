@@ -37,6 +37,7 @@ def test_a_watched_robot_sends_its_scan(client):
     start(client, vision=180)
     look = client.post("/api/watch", json={"robot": 1}).json()["look"]
     assert look["robot"] == 1 and look["vision"] == 180 and len(look["ranges"]) == 180
+    assert look["mind"]["doing"] and look["reward"]["trip_total"] == 0
     assert "look" not in client.post("/api/watch", json={"robot": None}).json()
 
 

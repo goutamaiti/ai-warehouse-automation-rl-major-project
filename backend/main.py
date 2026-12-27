@@ -24,6 +24,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from drivers import DRIVERS
+from drivers.insight import Watcher
 from simulation import designs, picture
 from simulation.floors import get_floor
 from simulation.robot import MAX_SPEED, SCAN_PERIOD
@@ -96,7 +97,7 @@ class Live:
     def __init__(self) -> None:
         self.lock = threading.Lock()
         self.warehouse: Warehouse | None = None
-        self.watched: int | None = None
+        self.watched: Watcher | None = None
 
     def get(self) -> Warehouse:
         if self.warehouse is None:
@@ -106,8 +107,9 @@ class Live:
     def frame(self) -> dict:
         warehouse = self.get()
         frame = warehouse.frame()
-        if self.watched is not None and self.watched < warehouse.n:
-            frame["look"] = warehouse.look(self.watched)
+        if self.watched is not None:
+            robot = self.watched.robot
+            frame["look"] = {**warehouse.look(robot), "mind": self.watched.look(warehouse)}
         return frame
 
 
@@ -219,9 +221,14 @@ def state() -> dict:
 
 @app.post("/api/watch")
 def watch(request: WatchRequest) -> dict:
-    """Send what this robot sees with every frame from now on."""
+    """Send what this robot sees, what drives it and its reward with every frame
+    from now on."""
     with live.lock:
-        live.watched = request.robot if request.robot is None or request.robot >= 0 else None
+        robot = request.robot
+        if robot is None or not 0 <= robot < live.get().n:
+            live.watched = None
+        elif live.watched is None or live.watched.robot != robot:
+            live.watched = Watcher(robot)
         return live.frame()
 
 

@@ -20,6 +20,7 @@ from simulation.core import rack_gap
 from simulation.robot import MAX_ACCEL, MAX_TURN, RADIUS, RAYS
 from simulation.routes import FAR, distance
 
+from .explain import explain_scan
 from .recovery import recover
 
 #: The search covers this many metres each way from the robot. Farther out it goes
@@ -229,3 +230,16 @@ class AStarDriver:
         _all(floor.scan_now, floor.fields, floor.goals, floor.goal, floor.solid, floor.floor.cell, floor.pose,
              floor.speed_limit, floor.held, self.settings, self.memory, self.rng, self.out)
         return self.out
+
+    def explain(self, floor, i: int) -> dict:
+        """The command for the present scan, and what it would be if some of the scan
+        were empty. Changes nothing about the driving."""
+        def ask(ranges):
+            # A memory of its own, so that asking is not counted as time without progress.
+            memory = np.array([1e9, 0.0, 0.0, 0.0])
+            return _command(ranges, floor.fields[floor.goal[i]], floor.goals[floor.goal[i]], floor.solid,
+                            floor.floor.cell, floor.pose[i], floor.speed_limit, self.settings, memory,
+                            self.rng[i].copy())
+
+        recovering = self.out[i] if self.memory[i, 2] > 0 else None
+        return explain_scan(ask, floor.scan_now[i], REACH + 0.5, recovering)

@@ -20,6 +20,7 @@ from numba import njit, prange
 from simulation.robot import MAX_ACCEL, MAX_TURN, RADIUS, RAYS, SCAN_PERIOD
 from simulation.routes import FINE, aim, distance
 
+from .explain import explain_scan
 from .recovery import recover
 
 ARC_POINTS = 6
@@ -149,3 +150,15 @@ class ClassicalDriver:
         _all(floor.scan_now, floor.fields, floor.goals, floor.goal, floor.pose, floor.vel,
              floor.speed_limit, floor.held, self.settings, self.memory, self.rng, self.out)
         return self.out
+
+    def explain(self, floor, i: int) -> dict:
+        """The command for the present scan, and what it would be if some of the scan
+        were empty. Changes nothing about the driving."""
+        def ask(ranges):
+            return _best_arc(ranges, floor.fields[floor.goal[i]], floor.goals[floor.goal[i]],
+                             floor.pose[i], floor.vel[i], floor.speed_limit, self.settings)
+
+        # As far as an arc and its comfort reach, or as far as it looks for others.
+        reach = max(1.2, floor.speed_limit * self.settings[0] + RADIUS + self.settings[2])
+        recovering = self.out[i] if self.memory[i, 2] > 0 else None
+        return explain_scan(ask, floor.scan_now[i], reach, recovering)
