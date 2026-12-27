@@ -16,6 +16,7 @@ from . import robot as spec
 from .core import CLEAR, PERSON_COLUMNS, P_MOVING, P_X, P_Y, move, place_people, scan
 from .floors import get_floor
 from .orders import PRODUCT_MIXES, PRODUCTS, Order
+from .rewards import RewardMeter
 from .routes import distance, distance_maps, route
 
 #: A robot has arrived when it is this close to the point and nearly standing.
@@ -131,6 +132,7 @@ class Warehouse:
         self.events: list[tuple[int, str]] = []
         self.scans = np.zeros((3, n, spec.RAYS))
         self._scan(first=True)
+        self.rewards = RewardMeter(self)
         driver.reset(self)
 
     # ------------------------------------------------------------------ sensing
@@ -243,8 +245,10 @@ class Warehouse:
         self.held = ~driving
         commands = self.driver.commands(self)
         limits = np.where(driving, self.speed_limit, 0.0)
+        before = self.rewards.before(self)
         move(self.solid, self.no_go, self.pose, self.vel, commands, limits, self.people, self.rng, self.contacts,
              self.floor.cell, self.floor.walk)
+        self.rewards.count(self, commands, before)
         self.driven += np.abs(self.vel[:, 0]) * spec.SCAN_PERIOD
         touching = self.contacts != CLEAR
         self.touch_count += touching & ~self.touching
@@ -386,6 +390,7 @@ class Warehouse:
             "ranges": [round(float(r), 2) for r in self.scan_now[i]],
             "route": route(self.fields[self.goal[i]], self.goals[self.goal[i]], *self.pose[i, :2])
             if driving else [],
+            "reward": self.rewards.report(self, i),
         }
 
     def layout(self) -> dict:

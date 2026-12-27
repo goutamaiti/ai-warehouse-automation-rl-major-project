@@ -18,8 +18,10 @@ import numpy as np
 from numba import njit, prange
 
 from simulation.core import random
-from simulation.robot import MAX_ACCEL, MAX_REVERSE, MAX_TURN, RADIUS, RAYS, SCAN_PERIOD
+from simulation.robot import LIDAR_RANGE, MAX_ACCEL, MAX_REVERSE, MAX_TURN, RADIUS, RAYS, SCAN_PERIOD
 from simulation.routes import FINE, aim, distance
+
+from .view import BESIDE, SECTORS
 
 ARC_POINTS = 6
 SPEEDS = 6
@@ -161,3 +163,31 @@ class ClassicalDriver:
         _all(floor.scan_now, floor.fields, floor.goals, floor.goal, floor.pose, floor.vel,
              floor.speed_limit, floor.held, self.settings, self.memory, self.rng, self.out)
         return self.out
+
+    def explain(self, floor, i: int) -> dict:
+        """The command for the present scan, and what it would be if some of the scan
+        were empty. Changes nothing about the driving."""
+        ranges = floor.scan_now[i]
+
+        def arc(scan):
+            return _best_arc(scan, floor.fields[floor.goal[i]], floor.goals[floor.goal[i]],
+                             floor.pose[i], floor.vel[i], floor.speed_limit, self.settings)
+
+        recovering = self.memory[i, 2] > 0
+        command = np.array(self.out[i] if recovering else arc(ranges))
+        sectors = np.repeat(command[None], SECTORS, axis=0)
+        if not recovering:
+            # Farther than an arc reaches, a sector cannot matter.
+            near = ranges < floor.speed_limit * self.settings[0] + RADIUS + self.settings[2]
+            near |= ranges < 1.2
+            for s in range(SECTORS):
+                rays = np.arange(4 * (s - BESIDE) - 2, 4 * (s + BESIDE) + 2) % RAYS
+                if near[rays].any():
+                    cleared = ranges.copy()
+                    cleared[rays] = LIDAR_RANGE
+                    sectors[s] = arc(cleared)
+        without = {} if recovering else {"lidar": np.array(arc(np.full(RAYS, LIDAR_RANGE)))}
+        return {
+            "command": command, "without": without, "sectors": sectors,
+            "mode": "recovering" if recovering else None,
+        }

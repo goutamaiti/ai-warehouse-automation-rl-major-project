@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import DetailsPanel from './components/DetailsPanel';
 import OrderForm from './components/OrderForm';
+import RobotMind from './components/RobotMind';
 import SetupPanel from './components/SetupPanel';
 import Stage, { StageGuard } from './components/Stage';
 import { loadRecording } from './lib/recording';
@@ -58,7 +59,7 @@ export default function App() {
   const [pick, setPick] = useState(null);
   const [night, setNight] = useState(false);
   const [wide, setWide] = useState(WIDE.matches);
-  const [open, setOpen] = useState({ setup: false, details: WIDE.matches });
+  const [open, setOpen] = useState({ setup: false, details: WIDE.matches, mind: WIDE.matches });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
@@ -85,7 +86,7 @@ export default function App() {
   useEffect(() => {
     const onChange = () => {
       setWide(WIDE.matches);
-      setOpen({ setup: false, details: WIDE.matches });
+      setOpen({ setup: false, details: WIDE.matches, mind: WIDE.matches });
     };
     WIDE.addEventListener('change', onChange);
     return () => WIDE.removeEventListener('change', onChange);
@@ -204,14 +205,17 @@ export default function App() {
 
   const onPick = useCallback((picked) => setPick(isLive ? picked : null), [isLive]);
 
+  // What the selected robot sees takes the set-up panel's place while that is closed.
+  const mind = open.mind && !open.setup && selected !== null;
+
   const insets = useMemo(() => {
-    const [left, right] = [open.setup, open.details].map((shown) => (wide && shown ? 324 : 12));
-    return { left, right, top: wide && open.setup && open.details ? 12 : 60, bottom: wide ? 72 : 124 };
-  }, [open, wide]);
+    const [left, right] = [open.setup || mind, open.details].map((shown) => (wide && shown ? 324 : 12));
+    return { left, right, top: wide && (open.setup || mind) && open.details ? 12 : 60, bottom: wide ? 72 : 124 };
+  }, [open, mind, wide]);
 
   const toggle = (name) =>
     // On a narrow screen one panel covers the floor, so opening one closes the other.
-    setOpen((now) => (wide ? { ...now, [name]: !now[name] } : { setup: false, details: false, [name]: !now[name] }));
+    setOpen((now) => (wide ? { ...now, [name]: !now[name] } : { setup: false, details: false, mind: false, [name]: !now[name] }));
 
   const message = error ?? trouble(live?.frame);
   const runs = live && {
@@ -220,7 +224,7 @@ export default function App() {
   };
 
   return (
-    <main className={wide || !(open.setup || open.details) ? '' : 'has-sheet'}>
+    <main className={wide || !(open.setup || open.details || mind) ? '' : 'has-sheet'}>
       {layout ? (
         <StageGuard>
           <Stage
@@ -260,6 +264,10 @@ export default function App() {
           </div>
         ) : null}
       </section>
+
+      {frame && mind ? (
+        <RobotMind robot={frame.robots[selected]} look={frame.look} live={isLive} onHide={() => toggle('mind')} />
+      ) : null}
 
       {frame ? (
         <section className={`panel side right${open.details ? '' : ' is-closed'}`} aria-label="Details">
@@ -315,6 +323,11 @@ export default function App() {
               <button key={id} type="button" aria-pressed={view === id} onClick={() => chooseView(id)}>{label}</button>
             ))}
           </div>
+          {selected !== null ? (
+            <button type="button" aria-pressed={mind} onClick={() => (open.setup && open.mind ? toggle('setup') : toggle('mind'))}>
+              What robot {selected} sees
+            </button>
+          ) : null}
           <button type="button" aria-pressed={night} onClick={() => setNight(!night)}>Night</button>
         </div>
       </div>

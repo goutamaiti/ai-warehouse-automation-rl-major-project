@@ -22,6 +22,10 @@ SEE = 6.0
 #: is how it can tell that something is moving.
 LOOK_BACK = 2
 
+#: To test how much a direction matters, a sector is emptied together with this many
+#: on each side (40 degrees in all), or one sector of a person would hide the rest.
+BESIDE = 2
+
 NEAR_AIM, FAR_AIM = 0.7, 2.0
 SIZE = 2 * SECTORS + 13
 
