@@ -36,7 +36,7 @@ CHUNK = 50
 
 
 class StartRequest(BaseModel):
-    driver: Literal["learned", "classical"] = "learned"
+    driver: Literal["learned", "classical", "astar"] = "learned"
     floor: Literal["small", "large", "fort_pierce"] = "large"
     robots: int = Field(default=10, ge=1, le=20)
     people: int = Field(default=6, ge=0, le=20)

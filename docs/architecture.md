@@ -70,14 +70,14 @@ replaced with the present one), its way straight ahead, and 40° of the scan emp
 around each direction in turn (the outer ring). The sentence names the larger of scan and route, and for the
 scan the nearest thing in the 40° that change the command most. This is an interpretation: each test
 changes one thing at a time, so things that matter only together can be missed. The
-dynamic window driver gets the scan tests only. Words such as "person" come from the
+two planning drivers get the scan tests only. Words such as "person" come from the
 simulation; the robot gets distances. The policy's own randomness from training is the
 same everywhere, so it says nothing about how sure the network is and is not shown.
 
 **Its reward**: the training reward, counted on the live floor by the same code. No
 driver reads it while driving and nothing is learned from it there. In training a robot
 that is stuck for 45 s is moved elsewhere; on the live floor it stays and pays again
-after another 45 s. For the dynamic window driver it is only a score.
+after another 45 s. For the planning drivers it is only a score.
 
 ## Reproducing a run
 

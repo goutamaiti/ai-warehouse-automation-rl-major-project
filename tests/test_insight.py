@@ -3,13 +3,13 @@
 import numpy as np
 import pytest
 
-from drivers import ClassicalDriver, LearnedDriver
+from drivers import AStarDriver, ClassicalDriver, LearnedDriver
 from drivers.insight import Watcher, insight
 from simulation.rewards import ARRIVAL, TERMS, TIME
 from simulation.robot import SCAN_PERIOD
 from simulation.warehouse import Setup, Warehouse
 
-DRIVERS = [LearnedDriver, ClassicalDriver]
+DRIVERS = [LearnedDriver, ClassicalDriver, AStarDriver]
 
 
 def test_a_trips_reward_adds_up_to_the_way_driven():

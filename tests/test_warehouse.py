@@ -3,13 +3,13 @@
 import numpy as np
 import pytest
 
-from drivers import ClassicalDriver, LearnedDriver
+from drivers import AStarDriver, ClassicalDriver, LearnedDriver
 from simulation import robot
 from simulation.floors import get_floor
 from simulation.routes import FAR, distance, distance_maps, route
 from simulation.warehouse import HANDLING_S, OFF, Setup, SetupError, Warehouse
 
-DRIVERS = [LearnedDriver, ClassicalDriver]
+DRIVERS = [LearnedDriver, ClassicalDriver, AStarDriver]
 
 
 def run(warehouse, minutes):

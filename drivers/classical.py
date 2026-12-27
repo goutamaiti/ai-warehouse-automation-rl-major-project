@@ -17,11 +17,11 @@ import math
 import numpy as np
 from numba import njit, prange
 
-from simulation.core import random
-from simulation.robot import LIDAR_RANGE, MAX_ACCEL, MAX_REVERSE, MAX_TURN, RADIUS, RAYS, SCAN_PERIOD
+from simulation.robot import MAX_ACCEL, MAX_TURN, RADIUS, RAYS, SCAN_PERIOD
 from simulation.routes import FINE, aim, distance
 
-from .view import BESIDE, SECTORS
+from .explain import explain_scan
+from .recovery import recover
 
 ARC_POINTS = 6
 SPEEDS = 6
@@ -111,22 +111,9 @@ def _best_arc(ranges, field, goal, pose, vel, limit, settings):
 
 @njit(cache=True)
 def _command(ranges, field, goal, pose, vel, limit, settings, memory, rng):
-    """``memory`` is [closest so far, seconds since then, recovery left, side]."""
-    left = distance(field, pose[0], pose[1])
-    if left < memory[0] - 0.2 or left > memory[0] + 3.0:
-        memory[0], memory[1] = left, 0.0
-    else:
-        memory[1] += SCAN_PERIOD
-    if memory[2] <= 0.0 and memory[1] > settings[6]:
-        memory[0], memory[1] = left, 0.0
-        memory[2] = settings[7] * (0.5 + random(rng))
-        memory[3] = 1.0 if random(rng) < 0.5 else -1.0
-    if memory[2] > 0.0:
-        memory[2] -= SCAN_PERIOD
-        behind = 1e9
-        for k in range(RAYS // 2 - 20, RAYS // 2 + 21):
-            behind = min(behind, ranges[k])
-        return (-MAX_REVERSE if behind > RADIUS + 0.05 else 0.0), memory[3] * 0.8
+    back, v, w = recover(ranges, distance(field, pose[0], pose[1]), settings[6], settings[7], memory, rng)
+    if back:
+        return v, w
     return _best_arc(ranges, field, goal, pose, vel, limit, settings)
 
 
@@ -167,27 +154,11 @@ class ClassicalDriver:
     def explain(self, floor, i: int) -> dict:
         """The command for the present scan, and what it would be if some of the scan
         were empty. Changes nothing about the driving."""
-        ranges = floor.scan_now[i]
-
-        def arc(scan):
-            return _best_arc(scan, floor.fields[floor.goal[i]], floor.goals[floor.goal[i]],
+        def ask(ranges):
+            return _best_arc(ranges, floor.fields[floor.goal[i]], floor.goals[floor.goal[i]],
                              floor.pose[i], floor.vel[i], floor.speed_limit, self.settings)
 
-        recovering = self.memory[i, 2] > 0
-        command = np.array(self.out[i] if recovering else arc(ranges))
-        sectors = np.repeat(command[None], SECTORS, axis=0)
-        if not recovering:
-            # Farther than an arc reaches, a sector cannot matter.
-            near = ranges < floor.speed_limit * self.settings[0] + RADIUS + self.settings[2]
-            near |= ranges < 1.2
-            for s in range(SECTORS):
-                rays = np.arange(4 * (s - BESIDE) - 2, 4 * (s + BESIDE) + 2) % RAYS
-                if near[rays].any():
-                    cleared = ranges.copy()
-                    cleared[rays] = LIDAR_RANGE
-                    sectors[s] = arc(cleared)
-        without = {} if recovering else {"lidar": np.array(arc(np.full(RAYS, LIDAR_RANGE)))}
-        return {
-            "command": command, "without": without, "sectors": sectors,
-            "mode": "recovering" if recovering else None,
-        }
+        # As far as an arc and its comfort reach, or as far as it looks for others.
+        reach = max(1.2, floor.speed_limit * self.settings[0] + RADIUS + self.settings[2])
+        recovering = self.out[i] if self.memory[i, 2] > 0 else None
+        return explain_scan(ask, floor.scan_now[i], reach, recovering)

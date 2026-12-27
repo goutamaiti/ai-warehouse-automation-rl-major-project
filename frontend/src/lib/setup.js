@@ -17,6 +17,11 @@ export const DRIVERS = [
     label: 'Classical (DWA)',
     note: 'Tries out arcs the wheels could follow five times a second and takes the best one that hits nothing.',
   },
+  {
+    id: 'astar',
+    label: 'Classical (A*)',
+    note: 'Plans the shortest path round everything the lidar sees with A* five times a second, and steers along it.',
+  },
 ];
 
 export const VISIONS = [

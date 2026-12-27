@@ -34,7 +34,7 @@ RESTING = {
 }
 MODES = {
     "hesitating": "No closer to its target for 8 s, so its commands are partly random until it is.",
-    "recovering": "No closer to its target for 10 s, so it is following a fixed rule: back up and turn.",
+    "recovering": "It got no closer to its target for a while, so it follows a fixed rule: back up and turn.",
 }
 DIRECTIONS = ("ahead", "ahead on the right", "on the right", "behind on the right",
               "behind", "behind on the left", "on the left", "ahead on the left")
