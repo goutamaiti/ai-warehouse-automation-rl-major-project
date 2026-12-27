@@ -10,7 +10,7 @@
           |                                simulation/warehouse.py  --------+
           |                                orders, batteries, docks, dispatch
           |                                        |
-          |                                drivers/ (learned, classical)
+          |                                drivers/ (learned, dynamic window, A*)
           +--------------------+-------------------+
                                |
                 simulation/core.py     motion, contact, lidar, people
@@ -30,6 +30,7 @@
 | What a driver sees | `drivers/view.py` |
 | The trained driver, run on NumPy | `drivers/learned.py`, `drivers/models/` |
 | The dynamic window driver | `drivers/classical.py` |
+| The A* driver | `drivers/astar.py` |
 | The reward, term by term, for training and for watching | `simulation/rewards.py` |
 | Why a watched robot drives as it does | `drivers/insight.py`, and `explain` in each driver |
 | Training | `training/` |
