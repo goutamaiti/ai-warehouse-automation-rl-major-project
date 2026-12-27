@@ -10,7 +10,7 @@
           |                                simulation/warehouse.py  --------+
           |                                orders, batteries, docks, dispatch
           |                                        |
-          |                                drivers/ (learned, classical)
+          |                                drivers/ (learned, dynamic window, A*)
           +--------------------+-------------------+
                                |
                 simulation/core.py     motion, contact, lidar, people
@@ -30,6 +30,7 @@
 | What a driver sees | `drivers/view.py` |
 | The trained driver, run on NumPy | `drivers/learned.py`, `drivers/models/` |
 | The dynamic window driver | `drivers/classical.py` |
+| The A* driver | `drivers/astar.py` |
 | Reward and training | `training/` |
 | The live server, one warehouse at a time | `backend/main.py` |
 | The 3D scene, which draws frames and decides nothing | `frontend/src/floor3d/` |

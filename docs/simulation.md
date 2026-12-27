@@ -57,7 +57,7 @@ suction and brushes use power that this robot does not spend.
 | Floor | What it is | Size |
 |---|---|---|
 | `fort_pierce` | A true-size slice of a real Amazon warehouse | 194.3 × 54.8 m |
-| `large`, `small` | Drawn for this project; the drivers were trained and measured on these | 46 × 30 m, 21 × 15 m |
+| `large`, `small` | Drawn for this project; the drivers were trained and tuned on these | 46 × 30 m, 21 × 15 m |
 
 ### Amazon HFL1, Fort Pierce, Florida
 
@@ -121,21 +121,30 @@ not modelled.
 
 It is never told where anyone else is. It has to see them.
 
-## The two drivers
+## The three drivers
 
 **Learned.** A network with two hidden layers (256 and 128 units), the same one for
 every robot. It reads 103 numbers: the present scan and the one 0.4 s before, each
 reduced to the nearest hit in 45 sectors of 8°, and 13 numbers for the route, speeds,
 load and settings. It gives a forward speed and a turn rate.
 
-**Classical.** The dynamic window approach (Fox, Burgard and Thrun, 1997): try 90
+**Dynamic window.** The dynamic window approach (Fox, Burgard and Thrun, 1997): try 90
 arcs, drop those that would hit something the lidar sees, take the one that ends
 nearest the goal. It backs up when it gets nowhere, and bears right when something is
-close in front. Its settings come from a random search on separate seeds
-(`scripts/tune_classical.py`).
+close in front.
 
-Both see exactly the same things. Fixed rules, the same for both, choose which robot
-takes an order (the nearest free one with enough charge) and when it goes to charge.
+**A\*.** Mark everything the lidar sees on a 10 cm grid around the robot, run A* (Hart,
+Nilsson and Raphael, 1968) to the goal through what is left, steer along the path that
+comes out, and brake for what is in front. It backs up when it gets nowhere.
+
+Both of these were tuned in the same way: a random search of 60 tries on the two drawn
+floors, with seeds nothing else uses (`scripts/tune_classical.py`).
+
+All three see exactly the same things, and all three are given the shortest way to the
+goal from the same map, the one A* would find on it. So this compares ways of driving
+along a route among moving robots and people, not ways of finding a route. Fixed
+rules, the same for all, choose which robot takes an order (the nearest free one with
+enough charge) and when it goes to charge.
 
 ## Training
 
@@ -160,8 +169,11 @@ Reward for each fifth of a second (`training/world.py`):
 
 ## Limits
 
-* The learned driver was trained on the two drawn floors, and all results are from
-  those. The seeds, orders and people differ. It drives the Fort Pierce floor without
-  further training, but its results there have not been measured.
+* The learned driver was trained on the two drawn floors, so the results there are from
+  floors it knows, with other seeds, orders and people. Fort Pierce is the one unseen
+  floor measured here, and it is a roomy one: 18 robots, one for each charger, seldom
+  meet in aisles of 3.45 m. It says little about unseen floors with heavy traffic.
+* The learned driver trained at speed limits of 0.306 and 0.46 m/s only. Results are at
+  0.46 m/s; do not expect them to hold at slower limits.
 * The map and the robot's own position are exact.
 * No result here was measured on a real robot.
