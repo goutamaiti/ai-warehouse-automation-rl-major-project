@@ -64,10 +64,18 @@ export const FIRST_SETUP = {
   productMix: 'mixed',
 };
 
+/** The built-in floors and the saved designs. */
+export const allFloors = (saved) => [
+  ...FLOORS,
+  ...saved.map(({ id, width, height, robots }) => ({
+    id, robots, people: 12, label: `${id.replaceAll('_', ' ')}, ${width} × ${height} m`,
+  })),
+];
+
 /** Applies one change, and keeps the numbers within what the floor holds. */
-export function changeSetup(setup, change) {
+export function changeSetup(setup, change, floors) {
   const next = { ...setup, ...change };
-  const floor = FLOORS.find(({ id }) => id === next.floor);
+  const floor = floors.find(({ id }) => id === next.floor);
   if (next.robots > floor.robots) next.robots = floor.robots;
   if (next.people > floor.people) next.people = floor.people;
   return next;

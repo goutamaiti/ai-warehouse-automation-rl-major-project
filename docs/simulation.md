@@ -99,6 +99,28 @@ real one is refrigerated and moves pallets, which a robot that carries 9 kg cann
 [staff]: https://public.destinyhosted.com/fortpdocs/2026/CPB/20260413_4577/28539_PZSITE2026-00001_-_PB_Staff_Presentation,_04-13-26.pdf
 [racks]: https://handyequip.com/resources/warehouse-layout-guide/
 
+### New floors
+
+**New floors and tests**, under *Set up a run* on the site, makes a floor in one of
+six styles, or reads one from a picture or a text file. It can be painted over, saved,
+tested and watched in 3D. The same from a terminal:
+
+```bash
+python -m scripts.floors generate --style fishbone --size large --seed 10
+python -m scripts.floors add my_plan.png --width 40
+python -m scripts.floors test my_plan
+```
+
+One square is one metre, so racks and aisles are rounded to whole metres. A plan
+without docks, packing stations or pick points gets them placed by rule, and the page
+says so. A floor can be 100 × 60 m at most. In a text file `#` is wall, `R` racking,
+`s` pick point, `P` packing, `D` dock and `.` floor.
+
+A test runs the trained driver exactly as it is, on seeds 9400 to 9409, against the
+other drivers with the same orders. A saved floor is never changed, so that results
+stay true; painting on it makes a new one. Results:
+[`unseen_floors.md`](../data/results/floors/unseen_floors.md).
+
 ## Movement and contact
 
 A robot has a position and a heading, both continuous. Its driver asks for a forward
@@ -162,6 +184,7 @@ Reward for each fifth of a second (`training/world.py`):
 
 * The learned driver was trained on the two drawn floors, and all results are from
   those. The seeds, orders and people differ. It drives the Fort Pierce floor without
-  further training, but its results there have not been measured.
+  further training, but its results there have not been measured. Results on six
+  generated floors it never saw are in [`unseen_floors.md`](../data/results/floors/unseen_floors.md).
 * The map and the robot's own position are exact.
 * No result here was measured on a real robot.
