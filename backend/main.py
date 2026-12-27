@@ -40,7 +40,7 @@ CHUNK = 50
 
 
 class StartRequest(BaseModel):
-    driver: Literal["learned", "classical"] = "learned"
+    driver: Literal["learned", "classical", "astar"] = "learned"
     floor: str = Field(default="large", max_length=40)
     robots: int = Field(default=10, ge=1, le=20)
     people: int = Field(default=6, ge=0, le=20)
@@ -135,7 +135,7 @@ class FloorTest:
             self.process = subprocess.Popen(
                 [sys.executable, "-m", "scripts.floors", "test", floor, "--json",
                  "--seeds", str(seeds), "--workers", str(workers)],
-                cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                 env={**os.environ, "NUMBA_NUM_THREADS": "1"},
             )
             self.state = {"floor": floor, "running": True, "done": 0, "total": 0, "error": None}
@@ -157,7 +157,9 @@ class FloorTest:
         with self.lock:
             if self.state["running"]:
                 self.state["error"] = "The test was stopped."
-                self.process.terminate()
+                # It stops, with its own workers, when its input closes. It also does if
+                # the server goes away.
+                self.process.stdin.close()
 
 
 live = Live()

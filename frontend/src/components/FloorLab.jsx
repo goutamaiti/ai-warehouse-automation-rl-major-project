@@ -71,6 +71,13 @@ function Gain({ gain }) {
   return <span className={clear ? (percent > 0 ? 'better' : 'worse') : ''}>{percent > 0 ? '+' : ''}{percent}% ± {interval}</span>;
 }
 
+/** One figure for every driver, so that what PPO does worse shows as well. */
+function Each({ group, figure }) {
+  return Object.entries(NAMES).filter(([id]) => group.drivers[id]).map(([id, label]) => (
+    <span key={id} className="each"><small>{label}</small> {group.drivers[id][figure]}</span>
+  ));
+}
+
 function Results({ floors, test, busy, shown, onShow, onTest, onStop, onOpen }) {
   // A* joined later than the first tests, so only some floors may have it.
   const others = ['astar', 'classical'].filter((id) => floors.some(({ result }) => result?.summary[0].ppo_gain[id]));
@@ -81,7 +88,7 @@ function Results({ floors, test, busy, shown, onShow, onTest, onStop, onOpen }) 
         <tr>
           <th>Floor</th><th>Robots</th><th>PPO deliveries</th>
           {others.map((id) => <th key={id}>PPO against {NAMES[id]}</th>)}
-          <th>PPO bumps per km</th><th>PPO got stuck</th><th aria-label="Actions" />
+          <th>Bumps per km</th><th>Times stuck</th><th aria-label="Actions" />
         </tr>
       </thead>
       {floors.map((floor) => {
@@ -101,8 +108,8 @@ function Results({ floors, test, busy, shown, onShow, onTest, onStop, onOpen }) 
                     <td>{group.robots}</td>
                     <td>{group.drivers[LEARNED].deliveries_per_robot_hour} ± {group.drivers[LEARNED].interval}</td>
                     {others.map((id) => <td key={id}><Gain gain={group.ppo_gain[id]} /></td>)}
-                    <td>{group.drivers[LEARNED].bumps_per_km}</td>
-                    <td>{group.drivers[LEARNED].stuck_per_robot_hour}</td>
+                    <td><Each group={group} figure="bumps_per_km" /></td>
+                    <td><Each group={group} figure="stuck_per_robot_hour" /></td>
                   </>
                 ) : (
                   <td colSpan={5 + others.length - 1}>
@@ -306,7 +313,7 @@ export default function FloorLab({ floors, styles, onSaved, onOpen, onClose }) {
               />
               <p className="note">
                 Deliveries are per robot per hour. ± is the 95% interval over the runs; a difference is coloured only when it is
-                larger than that. Stuck is per robot per hour. DWA is the classical driver.
+                larger than that. Stuck is per robot per hour. A* and DWA are the classical drivers.
               </p>
             </>
           ) : null}

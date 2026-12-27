@@ -18,8 +18,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import multiprocessing
 import os
 import sys
+import threading
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from itertools import product
 from pathlib import Path
@@ -126,6 +128,17 @@ def keep(result: dict) -> None:
     (OUT / "unseen_floors.md").write_text(table(), encoding="utf-8")
 
 
+def _stop_with_the_site() -> None:
+    """End this process and its workers once the site closes our input."""
+    def wait() -> None:
+        sys.stdin.read()
+        for worker in multiprocessing.active_children():
+            worker.terminate()
+        os._exit(1)
+
+    threading.Thread(target=wait, daemon=True).start()
+
+
 def _saved(name: str, text: str) -> None:
     final, notes = designs.save(name, text)
     print("\n".join(notes))
@@ -163,6 +176,8 @@ def main() -> None:
             )
             _saved(args.name or args.file.stem, text)
         else:
+            if args.json:
+                _stop_with_the_site()
             if args.seeds < 2:
                 raise designs.DesignError("A test needs at least 2 seeds.")
             names = args.floors or ([n for n in designs.saved() if n not in results()] if args.all else [])

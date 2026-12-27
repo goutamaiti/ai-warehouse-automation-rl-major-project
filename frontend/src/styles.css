@@ -163,7 +163,9 @@ input[type='range'] { accent-color: var(--accent); width: 100%; margin: 0; }
 .tools button { display: flex; align-items: center; gap: 8px; }
 .tools i { width: 14px; height: 14px; border: 1px solid var(--line); border-radius: 2px; }
 .results td { padding-right: 14px; }
-.results small { display: block; color: var(--quiet); }
+.results small { color: var(--quiet); }
+.results button + small { display: block; }
+.results .each { display: inline-block; margin-right: 10px; white-space: nowrap; }
 .results .is-shown td { background: color-mix(in srgb, var(--accent) 9%, transparent); }
 .results .actions { white-space: nowrap; text-align: right; }
 .results .actions button { margin-left: 6px; }

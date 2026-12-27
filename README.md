@@ -113,6 +113,7 @@ square to square. Its code, models and results are in the tag `checkpoint-4-fina
 ```bash
 pytest                                      # the test suite
 python scripts/evaluate.py                  # the results above
+python -m scripts.floors --help             # new floors, and the trained driver on them
 pip install -r requirements-training.txt    # then, to train a driver again:
 python -m training.train --seed 0
 ```
