@@ -72,6 +72,11 @@ class DeliveryRequest:
     robot_id: int | None = None
     assigned_step: int | None = None
     delivered_step: int | None = None
+    #: Product id from simulation.products, or None for an unnamed package.
+    product: str | None = None
+    #: What it weighs. Only matters on a fleet with a load cost; 0 is the
+    #: weightless package every measured study used.
+    weight_kg: float = 0.0
 
     @property
     def waiting(self) -> bool:
@@ -83,6 +88,8 @@ class DeliveryRequest:
             "pickup": list(self.pickup),
             "dropoff": list(self.dropoff),
             "priority": self.priority,
+            "product": self.product,
+            "weight_kg": self.weight_kg,
             "status": self.status.value,
             "robot_id": self.robot_id,
             "created_step": self.created_step,
@@ -127,7 +134,13 @@ class TaskQueue:
 
     # ------------------------------------------------------------------
     def add(
-        self, pickup: Position, dropoff: Position, step: int = 0, priority: str = "normal"
+        self,
+        pickup: Position,
+        dropoff: Position,
+        step: int = 0,
+        priority: str = "normal",
+        product: str | None = None,
+        weight_kg: float = 0.0,
     ) -> DeliveryRequest:
         """Queue a product for collection. This is what the dashboard card calls."""
         if priority not in PRIORITY_RANK:
@@ -138,6 +151,8 @@ class TaskQueue:
             dropoff=dropoff,
             created_step=step,
             priority=priority,
+            product=product,
+            weight_kg=weight_kg,
         )
         self.requests[request.request_id] = request
         self._next_id += 1
