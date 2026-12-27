@@ -45,8 +45,8 @@ async function request(path, body) {
   try {
     response = await fetch(`${base}/api${path}`, body === undefined ? undefined : {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      headers: { 'Content-Type': body instanceof Blob ? 'application/octet-stream' : 'application/json' },
+      body: body instanceof Blob ? body : JSON.stringify(body),
     });
   } catch {
     throw new Error('The simulator is not responding. Start it again, then reload this page.');
@@ -75,6 +75,16 @@ export const startFloor = (setup) =>
     product_mix: setup.productMix,
     seed: Math.floor(Math.random() * 1e6),
   });
+
+/** Saved designs with their results, and the styles that can be generated. */
+export const listFloors = () => request('/floors');
+export const generateFloor = (choice) => request('/floors/generate', choice);
+export const saveFloor = (name, drawing) => request('/floors', { name, drawing });
+/** A picture or text file as a design. ``width`` is in metres. */
+export const readFloor = (file, width) => request(`/floors/read?width=${Math.round(width)}`, file);
+export const startFloorTest = (floor) => request('/floors/test', { floor });
+export const stopFloorTest = () => request('/floors/test/stop', {});
+export const floorTestState = () => request('/floors/test');
 
 export const stopFloor = () => request('/stop', {});
 export const skipAhead = (minutes) => request('/skip', { minutes });

@@ -11,17 +11,22 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import subprocess
+import sys
 import threading
 import time
+from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from drivers import DRIVERS
 from drivers.insight import Watcher
+from simulation import designs, picture
+from simulation.floors import get_floor
 from simulation.robot import MAX_SPEED, SCAN_PERIOD
 from simulation.warehouse import Setup, SetupError, Warehouse
 
@@ -37,7 +42,7 @@ CHUNK = 50
 
 class StartRequest(BaseModel):
     driver: Literal["learned", "classical", "astar"] = "learned"
-    floor: Literal["small", "large", "fort_pierce"] = "large"
+    floor: str = Field(default="large", max_length=40)
     robots: int = Field(default=10, ge=1, le=20)
     people: int = Field(default=6, ge=0, le=20)
     vision: Literal[180, 360] = 360
@@ -70,6 +75,22 @@ class WatchRequest(BaseModel):
     robot: int | None = None
 
 
+class GenerateRequest(BaseModel):
+    style: str
+    size: Literal["small", "medium", "large"] = "medium"
+    seed: int = Field(default=0, ge=0, le=2**31 - 1)
+
+
+class DesignRequest(BaseModel):
+    drawing: str = Field(max_length=20_000)
+    name: str = Field(default="floor", max_length=60)
+
+
+class TestRequest(BaseModel):
+    floor: str = Field(max_length=40)
+    seeds: int = Field(default=10, ge=2, le=10)
+
+
 class Live:
     """The running warehouse, if any, and which robot the site is looking through."""
 
@@ -92,7 +113,59 @@ class Live:
         return frame
 
 
+ROOT = Path(__file__).resolve().parents[1]
+RESULTS = ROOT / "data" / "results" / "floors"
+#: Largest picture or drawing that can be sent, in bytes.
+MAX_UPLOAD = 15_000_000
+
+
+class FloorTest:
+    """The measured test of one floor, run by scripts/floors.py in its own process
+    so that the live warehouse keeps running."""
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.process: subprocess.Popen | None = None
+        self.state = {"floor": None, "running": False, "done": 0, "total": 0, "error": None}
+
+    def start(self, floor: str, seeds: int) -> None:
+        with self.lock:
+            if self.state["running"]:
+                raise HTTPException(409, "A test is already running. Wait for it, or stop it.")
+            # One core is left for the live warehouse and the browser.
+            workers = max(1, (os.cpu_count() or 2) - 1)
+            self.process = subprocess.Popen(
+                [sys.executable, "-m", "scripts.floors", "test", floor, "--json",
+                 "--seeds", str(seeds), "--workers", str(workers)],
+                cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                env={**os.environ, "NUMBA_NUM_THREADS": "1"},
+            )
+            self.state = {"floor": floor, "running": True, "done": 0, "total": 0, "error": None}
+            threading.Thread(target=self._follow, args=(self.process, self.state), daemon=True).start()
+
+    @staticmethod
+    def _follow(process: subprocess.Popen, state: dict) -> None:
+        last = ""
+        for line in process.stdout:
+            if line.startswith("{"):
+                state.update(json.loads(line))
+            elif line.strip():
+                last = line.strip()
+        if process.wait() != 0 and state["error"] is None:
+            state["error"] = f"The test did not finish. {last}"
+        state["running"] = False
+
+    def stop(self) -> None:
+        with self.lock:
+            if self.state["running"]:
+                self.state["error"] = "The test was stopped."
+                # It stops, with its own workers, when its input closes. It also does if
+                # the server goes away.
+                self.process.stdin.close()
+
+
 live = Live()
+floor_test = FloorTest()
 app = FastAPI(title="Warehouse simulation", version="1.0.0")
 app.add_middleware(
     CORSMiddleware,
@@ -105,6 +178,11 @@ app.add_middleware(
 
 @app.exception_handler(SetupError)
 async def refuse(_, problem: SetupError) -> JSONResponse:
+    return JSONResponse({"detail": str(problem)}, status_code=400)
+
+
+@app.exception_handler(designs.DesignError)
+async def refuse_design(_, problem: designs.DesignError) -> JSONResponse:
     return JSONResponse({"detail": str(problem)}, status_code=400)
 
 
@@ -214,3 +292,71 @@ async def stream(speed: float = 1.0) -> StreamingResponse:
         frames(), media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+# ---------------------------------------------------------------------- new floors
+@app.get("/api/floors")
+def floors() -> dict:
+    """The saved designs with their test results, and what new ones can be made of."""
+    out = []
+    for name in designs.saved():
+        if (drawing := designs.load(name)) is None:
+            continue
+        rows = drawing.split()
+        result = RESULTS / f"{name}.json"
+        out.append({
+            "id": name, "width": len(rows[0]), "height": len(rows), "robots": min(20, drawing.count("D")),
+            "drawing": drawing,
+            "result": {k: v for k, v in json.loads(result.read_text()).items() if k != "runs"}
+            if result.is_file() else None,
+        })
+    return {"floors": out, "styles": [{"id": k, "label": v[0]} for k, v in designs.STYLES.items()]}
+
+
+@app.post("/api/floors/generate")
+def generate(request: GenerateRequest) -> dict:
+    return {"drawing": designs.generate(request.style, request.size, request.seed), "notes": []}
+
+
+@app.post("/api/floors/read")
+async def read_design(request: Request, width: int = 40) -> dict:
+    """A design from the body: a text drawing, or a picture ``width`` metres across."""
+    data = bytearray()
+    async for part in request.stream():
+        data += part
+        if len(data) > MAX_UPLOAD:
+            raise HTTPException(413, "The file is larger than 15 MB.")
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = await asyncio.to_thread(picture.read, bytes(data), width)
+    drawing, notes = await asyncio.to_thread(designs.tidy, text)
+    return {"drawing": drawing, "notes": notes}
+
+
+@app.post("/api/floors")
+def save_design(request: DesignRequest) -> dict:
+    """Tidy and keep a design. It gets a new name if that one is taken."""
+    name, notes = designs.save(request.name, request.drawing)
+    get_floor(name)
+    return {"id": name, "notes": notes}
+
+
+@app.get("/api/floors/test")
+def test_state() -> dict:
+    return floor_test.state
+
+
+@app.post("/api/floors/test")
+def test_floor(request: TestRequest) -> dict:
+    """Measure the trained driver on a saved floor, against the others."""
+    if designs.load(request.floor) is None:
+        raise HTTPException(404, "There is no saved floor of that name.")
+    floor_test.start(request.floor, request.seeds)
+    return floor_test.state
+
+
+@app.post("/api/floors/test/stop")
+def stop_test() -> dict:
+    floor_test.stop()
+    return floor_test.state

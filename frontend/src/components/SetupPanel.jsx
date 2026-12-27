@@ -1,5 +1,5 @@
 import {
-  DRIVERS, FIRST_ORDERS, FLOORS, ORDER_FLOWS, PRODUCT_MIXES, SPEED_LIMITS, URGENT_SHARES, VISIONS,
+  DRIVERS, FIRST_ORDERS, ORDER_FLOWS, PRODUCT_MIXES, SPEED_LIMITS, URGENT_SHARES, VISIONS,
   changeSetup,
 } from '../lib/setup';
 
@@ -28,9 +28,9 @@ function Amount({ label, unit = '', value, onChange, ...range }) {
 }
 
 /** Everything a run starts from. */
-export default function SetupPanel({ setup, onChange, connected, busy, onStart }) {
-  const change = (part) => onChange(changeSetup(setup, part));
-  const floor = FLOORS.find(({ id }) => id === setup.floor);
+export default function SetupPanel({ setup, floors, onChange, connected, busy, onStart, onNewFloor }) {
+  const change = (part) => onChange(changeSetup(setup, part, floors));
+  const floor = floors.find(({ id }) => id === setup.floor);
   return (
     <form
       className="setup"
@@ -39,7 +39,8 @@ export default function SetupPanel({ setup, onChange, connected, busy, onStart }
         onStart();
       }}
     >
-      <Choice label="Floor" value={setup.floor} options={FLOORS} onChange={(next) => change({ floor: next })} />
+      <Choice label="Floor" value={setup.floor} options={floors} onChange={(next) => change({ floor: next })} />
+      <button type="button" onClick={onNewFloor} disabled={!connected}>New floors and tests</button>
       <Choice label="Driver" value={setup.driver} options={DRIVERS} onChange={(driver) => change({ driver })} />
       <p className="note">{DRIVERS.find(({ id }) => id === setup.driver).note}</p>
       <Choice label="Robot vision" value={setup.vision} options={VISIONS} onChange={(vision) => change({ vision })} />

@@ -83,7 +83,8 @@ def _distances(cost, start_r, start_c):
     return out
 
 
-@lru_cache(maxsize=None)
+# The maps of a large floor take over 100 MB, so only the latest few are kept.
+@lru_cache(maxsize=4)
 def distance_maps(floor_name: str) -> np.ndarray:
     """(goals, height * 5, width * 5) distances in metres to every goal."""
     floor = get_floor(floor_name)
