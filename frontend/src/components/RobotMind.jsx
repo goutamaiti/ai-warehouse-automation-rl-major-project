@@ -9,7 +9,7 @@ const degrees = (radians) => Math.round((Math.abs(radians) * 180) / Math.PI);
 
 function wheels([speed, turn]) {
   const side = degrees(turn) < 3 ? 'straight' : `${turn > 0 ? 'right' : 'left'} ${degrees(turn)}°/s`;
-  return `${speed.toFixed(2)} m/s, ${side}`;
+  return `${speed < -0.005 ? 'back ' : ''}${Math.abs(speed).toFixed(2)} m/s, ${side}`;
 }
 
 const signed = (value, digits = 2) => `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(digits)}`;
@@ -65,7 +65,7 @@ function Scope({ robot, look }) {
 const WITHOUT = [
   ['lidar', 'If the lidar saw nothing'],
   ['motion', 'If all around it stood still'],
-  ['bends', 'If its way was straight ahead'],
+  ['bends', 'If its way was straight'],
 ];
 
 function Decision({ mind }) {
