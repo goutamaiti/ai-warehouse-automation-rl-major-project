@@ -1,6 +1,7 @@
 """Train the driving policy with PPO, and save it for the live floor.
 
     python -m training.train --seed 0 --steps 20000000
+    python -m training.train --seed 0 --slow-share 0.5 --name driver_slow_seed0
 
 Writes ``drivers/models/driver_seed<N>.npz`` (the policy's weights, which the
 live floor runs without PyTorch) and ``data/training/seed<N>.json`` (the curve).
@@ -70,10 +71,12 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--steps", type=int, default=20_000_000)
     parser.add_argument("--name", help="file name of the result; default driver_seed<N>")
+    parser.add_argument("--slow-share", type=float, default=0.0,
+                        help="share of the warehouses with a speed limit below 0.306 m/s")
     args = parser.parse_args()
     name = args.name or f"driver_seed{args.seed}"
 
-    world = TrainingWorld(seed=args.seed)
+    world = TrainingWorld(seed=args.seed, slow_share=args.slow_share)
     model = PPO(
         "MlpPolicy", world, seed=args.seed, device="cpu",
         n_steps=100, batch_size=9600, n_epochs=4, gamma=0.99, gae_lambda=0.95,
@@ -86,7 +89,7 @@ def main() -> None:
     save_policy(model, ROOT / "drivers" / "models" / f"{name}.npz")
     out = ROOT / "data" / "training" / f"{name}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps({"seed": args.seed, "steps": args.steps, "curve": curve.rows}) + "\n")
+    out.write_text(json.dumps({"seed": args.seed, "steps": args.steps, "slow_share": args.slow_share, "curve": curve.rows}) + "\n")
 
 
 if __name__ == "__main__":

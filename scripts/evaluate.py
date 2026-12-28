@@ -32,6 +32,7 @@ import numpy as np  # noqa: E402
 
 from drivers import DRIVERS, LearnedDriver  # noqa: E402
 from simulation.core import HIT_PERSON, HIT_RACK, HIT_ROBOT  # noqa: E402
+from simulation.robot import MAX_SPEED  # noqa: E402
 from simulation.warehouse import Setup, Warehouse  # noqa: E402
 
 FIRST_SEED = 9100
@@ -47,13 +48,13 @@ NAMES = {"astar": "A*", "classical": "dynamic window",
          **{model: f"learned, training seed {model[-1]}" for model in MODELS}}
 
 
-def run(job: tuple) -> dict:
+def run(job: tuple, speed_limit: float = MAX_SPEED, minutes: int = MINUTES) -> dict:
     driver, (floor, robots, people), vision, seed = job
-    setup = Setup(floor=floor, robots=robots, people=people, vision=vision,
+    setup = Setup(floor=floor, robots=robots, people=people, vision=vision, speed_limit=speed_limit,
                   order_every=5, urgent_share=0.0, seed=seed)
     warehouse = Warehouse(setup, DRIVERS[driver]() if driver in DRIVERS else LearnedDriver(driver))
     bumps = {HIT_RACK: 0, HIT_ROBOT: 0, HIT_PERSON: 0}
-    for _ in range(MINUTES * 60 * 5):
+    for _ in range(minutes * 60 * 5):
         before = warehouse.touching.copy()
         warehouse.tick()
         for kind in warehouse.contacts[warehouse.touching & ~before]:

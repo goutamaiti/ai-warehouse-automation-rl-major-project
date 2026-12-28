@@ -29,6 +29,8 @@ from simulation.routes import FAR, FINE, distance, distance_maps
 
 ROBOTS = 12
 PEOPLE = 8
+#: m/s, the lowest speed limit a run can be set to (``simulation.warehouse``).
+SLOWEST = 0.1
 
 DELIVERED, TOUCHES, STUCKS, DRIVEN = range(4)
 
@@ -161,9 +163,14 @@ class TrainingWorld(VecEnv):
 
     Every robot is one entry of the batch. All of them are driven by the policy
     being trained, so each learns among others that behave as it does.
+
+    ``slow_share`` of the warehouses get a speed limit anywhere from SLOWEST to the
+    robot's safe speed. The others have one of its two published limits.
     """
 
-    def __init__(self, floors: int = 48, seed: int = 0, small_share: float = 0.75) -> None:
+    def __init__(
+        self, floors: int = 48, seed: int = 0, small_share: float = 0.75, slow_share: float = 0.0
+    ) -> None:
         self.floors = floors
         rng = np.random.default_rng(seed)
         names = ["small", "large"]
@@ -193,6 +200,9 @@ class TrainingWorld(VecEnv):
         self.limit = rng.choice([MAX_SPEED, MAX_SPEED, SAFE_SPEED], floors)
         self.front = rng.random(floors) < 0.4
         self.stage = rng.integers(0, 2, n)
+        # Drawn last, so that without slow floors a seed gives the world it always did.
+        slow = rng.permutation(floors)[: round(floors * slow_share)]
+        self.limit[slow] = rng.uniform(SLOWEST, SAFE_SPEED, len(slow))
         self.goal = np.zeros(n, dtype=np.int64)
         self.held = np.zeros(n, dtype=np.int64)
         self.load = np.zeros(n)
