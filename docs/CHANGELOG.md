@@ -5,6 +5,7 @@ whole project with a name you can return to. Newest is at the top.
 
 | Checkpoint | Date | What it added | On GitHub | Going back to the checkpoint below it removes |
 |---|---|---|---|---|
+| No tag yet | 2026-12-28 | A second PPO version trained at slow speeds too, and both versions, the dynamic window and A* measured at five speed limits. The site keeps the first version | No, waiting for approval | The slow-speed version and its results |
 | No tag yet | 2026-12-27 | For a selected robot in a live run: what its lidar sees, what drives its command, and its training reward as it is earned | No, waiting for approval | That panel |
 | No tag yet | 2026-12-27 | New floors: generate one, upload a plan or paint it, then test the trained driver on it without retraining, on the site or with `python -m scripts.floors` | No, waiting for approval | The New floors page, the saved floors and their results |
 | No tag yet | 2026-12-27 | A floor from a real building: a true-size slice of Amazon's warehouse in Fort Pierce, Florida, with a dimensioned plan. An A* driver, and all drivers measured on that floor | No, waiting for approval | That floor, its plan and the A* driver |
