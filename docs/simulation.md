@@ -210,8 +210,8 @@ Deliveries per robot per hour on Fort Pierce, which neither version trained on (
 | 0.15 m/s | 0.69 | 2.27 | 2.32 | 2.30 |
 | 0.10 m/s | 0.04 | 1.35 | 1.45 | 1.45 |
 
-The second version is level with the dynamic window, within 2%, at 0.15 and 0.20 m/s there,
-and still 7% behind at 0.10 m/s. The cost is at full speed: 0.6 to 1.9% fewer deliveries than
+There the second version is 1 to 2% behind the dynamic window at 0.20 and 0.15 m/s, and
+still 7% behind at 0.10 m/s. The cost is at full speed: 0.6 to 1.9% fewer deliveries than
 the first version over the five set-ups, and 1.3 to 2.2 times as many bumps per km. A* bumps
 least in nearly every set-up. All five set-ups are in
 [`speeds.md`](../data/results/speeds.md).
